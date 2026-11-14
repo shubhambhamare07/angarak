@@ -434,7 +434,12 @@ export const MissionPage: React.FC = () => {
           {/* Primary Action Button: Start Mission */}
           <div className="pt-2">
             <button
-              onClick={() => setIsMissionPlaying(!isMissionPlaying)}
+              onClick={() => {
+                if (!isMissionPlaying && missionProgress >= 0.98) {
+                  setMissionProgress(0);
+                }
+                setIsMissionPlaying(!isMissionPlaying);
+              }}
               className="w-full py-3 px-4 rounded-xl bg-[#C94726] hover:bg-[#B33B1D] text-white text-[13px] font-bold flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-md cursor-pointer"
             >
               {isMissionPlaying ? (
@@ -458,8 +463,9 @@ export const MissionPage: React.FC = () => {
             <GaleCrater3DViewer
               mode="mission"
               activeLayers={activeLayers}
-              missionRoute={showRoute ? selectedRoute : null}
+              missionRoute={selectedRoute}
               missionProgress={missionProgress}
+              onMissionProgressChange={(prog) => setMissionProgress(prog)}
               viewMode={viewMode}
               isMissionPlaying={isMissionPlaying}
               showRouteOverlay={showRoute}

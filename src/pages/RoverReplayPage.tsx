@@ -478,7 +478,13 @@ export const RoverReplayPage: React.FC = () => {
                     <SkipBack className="w-3.5 h-3.5 fill-white" />
                   </button>
                   <button
-                    onClick={() => setIsPlaying(!isPlaying)}
+                    onClick={() => {
+                      if (!isPlaying && replayProgress >= 0.99) {
+                        setReplayProgress(0);
+                      }
+                      setCameraFollowRover(true);
+                      setIsPlaying(!isPlaying);
+                    }}
                     className="w-10 h-10 rounded-full bg-[#C94726] hover:bg-[#B33B1D] text-white flex items-center justify-center shadow-md shrink-0 transition-transform active:scale-95 cursor-pointer"
                     title={isPlaying ? 'Pause Replay' : 'Play Replay'}
                   >

@@ -85,6 +85,7 @@ interface GaleCrater3DViewerProps {
   // Mission mode props
   missionRoute?: PlannedRoute | null;
   missionProgress?: number; // 0.0 to 1.0
+  onMissionProgressChange?: (progress: number) => void;
   viewMode?: 'third-person' | 'first-person' | 'follow-route';
   isMissionPlaying?: boolean;
   showRouteOverlay?: boolean;
@@ -120,6 +121,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   cameraFollowRover = true,
   missionRoute = null,
   missionProgress = 0.53,
+  onMissionProgressChange,
   viewMode = 'third-person',
   isMissionPlaying = false,
   showRouteOverlay = true,
@@ -163,18 +165,49 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   const astronautPosRef = useRef<{ x: number; z: number }>({ x: 0.48, z: 0.68 });
   const astronautHeadingRef = useRef<number>(0);
   const distanceWalkedRef = useRef<number>(0);
+  const walkCycleRef = useRef<number>(0);
   const keysDownRef = useRef<{ [key: string]: boolean }>({});
   const lastTelemetryTimeRef = useRef<number>(0);
   const [nearbyTarget, setNearbyTarget] = useState<ScienceTarget | null>(null);
 
+  // Synchronized refs for fresh access inside animation loop
+  const isMissionPlayingRef = useRef(isMissionPlaying);
+  useEffect(() => { isMissionPlayingRef.current = isMissionPlaying; }, [isMissionPlaying]);
+
+  const missionProgressRef = useRef(missionProgress);
+  useEffect(() => { missionProgressRef.current = missionProgress; }, [missionProgress]);
+
+  const currentProgressRef = useRef(missionProgress);
+
+  const missionRouteRef = useRef(missionRoute);
+  useEffect(() => { missionRouteRef.current = missionRoute; }, [missionRoute]);
+
+  const viewModeRef = useRef(viewMode);
+  useEffect(() => { viewModeRef.current = viewMode; }, [viewMode]);
+
+  const modeRef = useRef(mode);
+  useEffect(() => { modeRef.current = mode; }, [mode]);
+
+  const isPlayingRef = useRef(isPlaying);
+  useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
+
+  const replayProgressRef = useRef(replayProgress);
+  useEffect(() => { replayProgressRef.current = replayProgress; }, [replayProgress]);
+
+  const cameraFollowRoverRef = useRef(cameraFollowRover);
+  useEffect(() => { cameraFollowRoverRef.current = cameraFollowRover; }, [cameraFollowRover]);
+
+  const currentRoverHeadingRef = useRef<number>(0);
+
   // Sync initial astronaut position from route if present
   useEffect(() => {
     if (mode === 'mission' && missionRoute?.points && missionRoute.points.length > 0) {
-      const p = missionRoute.points[0];
+      const idx = Math.max(0, Math.min(missionRoute.points.length - 1, Math.floor(missionProgress * (missionRoute.points.length - 1))));
+      const p = missionRoute.points[idx] || missionRoute.points[0];
       astronautPosRef.current = { x: p.x, z: p.z };
       currentAstronautPosRef.current.set(p.x, p.y + 0.045, p.z);
     }
-  }, [mode, missionRoute]);
+  }, [mode, missionRoute, missionProgress]);
 
   // Window Keyboard Listeners for WASD Character Controller (Mission mode)
   useEffect(() => {
@@ -429,25 +462,57 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
 
     // Animation & Render Loop
     let animationFrameId: number;
+    const verticalRaycaster = new THREE.Raycaster();
+    const downVector = new THREE.Vector3(0, -1, 0);
+
+    const getGroundHeight = (x: number, z: number): number => {
+      if (terrainMeshesRef.current && terrainMeshesRef.current.length > 0) {
+        verticalRaycaster.set(new THREE.Vector3(x, 4.0, z), downVector);
+        const hits = verticalRaycaster.intersectObjects(terrainMeshesRef.current, true);
+        if (hits.length > 0) {
+          return hits[0].point.y;
+        }
+      }
+      return sampleTerrain(x, z).y;
+    };
+
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
 
-      // Camera Follow Rover in Replay Mode
-      if (cameraFollowRover && mode === 'replay') {
-        targetLookAtRef.current.lerp(
-          new THREE.Vector3(currentRoverPosRef.current.x, currentRoverPosRef.current.y + 0.08, currentRoverPosRef.current.z),
-          0.06
-        );
-      }
+      // 1. Rover Replay Camera: Follow rover from behind like a 3rd-person vehicle game
+      if (modeRef.current === 'replay' && (isPlayingRef.current || cameraFollowRoverRef.current)) {
+        const rx = currentRoverPosRef.current.x;
+        const ry = currentRoverPosRef.current.y;
+        const rz = currentRoverPosRef.current.z;
+        const rh = currentRoverHeadingRef.current;
 
-      // Astronaut Character Controller in Mission Mode
-      if (mode === 'mission') {
+        const chaseDist = 0.44;
+        const chaseHeight = 0.11;
+        const camAz = rh + Math.PI + (cameraRotationRef.current.azimuth * 0.4);
+        const camEl = Math.max(0.12, Math.min(0.75, THREE.MathUtils.degToRad(16) + (cameraRotationRef.current.elevation - THREE.MathUtils.degToRad(34)) * 0.4));
+
+        const chaseX = rx + Math.sin(camAz) * chaseDist * Math.cos(camEl);
+        const chaseZ = rz + Math.cos(camAz) * chaseDist * Math.cos(camEl);
+        const chaseY = ry + chaseHeight + chaseDist * Math.sin(camEl);
+
+        const lookAheadX = rx + Math.sin(rh) * 0.65;
+        const lookAheadZ = rz + Math.cos(rh) * 0.65;
+        const lookAheadY = ry + 0.08;
+
+        camera.position.lerp(new THREE.Vector3(chaseX, Math.max(ry + 0.03, chaseY), chaseZ), 0.12);
+        targetLookAtRef.current.lerp(new THREE.Vector3(lookAheadX, lookAheadY, lookAheadZ), 0.15);
+        camera.lookAt(targetLookAtRef.current);
+      } else if (modeRef.current === 'mission') {
+        // 2. Astronaut Mission Mode: Character controller & follow/first-person camera
         const isW = !!keysDownRef.current['KeyW'] || !!keysDownRef.current['ArrowUp'];
         const isS = !!keysDownRef.current['KeyS'] || !!keysDownRef.current['ArrowDown'];
         const isA = !!keysDownRef.current['KeyA'] || !!keysDownRef.current['ArrowLeft'];
         const isD = !!keysDownRef.current['KeyD'] || !!keysDownRef.current['ArrowRight'];
         const isShift = !!keysDownRef.current['ShiftLeft'] || !!keysDownRef.current['ShiftRight'];
         const isManual = isW || isS || isA || isD;
+
+        let ax = astronautPosRef.current.x;
+        let az = astronautPosRef.current.z;
 
         if (isManual) {
           const azCam = cameraRotationRef.current.azimuth;
@@ -468,58 +533,111 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
             moveX /= len;
             moveZ /= len;
             const speed = isShift ? 0.016 : 0.007;
-            astronautPosRef.current.x = Math.max(-2.4, Math.min(2.4, astronautPosRef.current.x + moveX * speed));
-            astronautPosRef.current.z = Math.max(-2.4, Math.min(2.4, astronautPosRef.current.z + moveZ * speed));
+            ax = Math.max(-2.4, Math.min(2.4, ax + moveX * speed));
+            az = Math.max(-2.4, Math.min(2.4, az + moveZ * speed));
+            astronautPosRef.current.x = ax;
+            astronautPosRef.current.z = az;
             astronautHeadingRef.current = Math.atan2(moveX, moveZ);
             distanceWalkedRef.current += speed * 7.45;
           }
-        } else if (isMissionPlaying && missionRoute?.points && missionRoute.points.length > 1) {
-          const points = missionRoute.points;
+        } else if (missionRouteRef.current?.points && missionRouteRef.current.points.length > 1) {
+          const points = missionRouteRef.current.points;
           const numPoints = points.length;
-          const progressIdx = Math.max(0, Math.min(numPoints - 1, missionProgress * (numPoints - 1)));
+
+          // If mission is playing, advance progress smoothly
+          if (isMissionPlayingRef.current) {
+            missionProgressRef.current = Math.min(1.0, missionProgressRef.current + 0.0004);
+            if (missionProgressRef.current >= 1.0) {
+              missionProgressRef.current = 1.0;
+            }
+            onMissionProgressChange?.(missionProgressRef.current);
+          }
+
+          const progressIdx = Math.max(0, Math.min(numPoints - 1, missionProgressRef.current * (numPoints - 1)));
           const i = Math.floor(progressIdx);
           const nextI = Math.min(numPoints - 1, i + 1);
           const alpha = progressIdx - i;
           const p1 = points[i];
           const p2 = points[nextI];
-          const ax = p1.x * (1 - alpha) + p2.x * alpha;
-          const az = p1.z * (1 - alpha) + p2.z * alpha;
+          ax = p1.x * (1 - alpha) + p2.x * alpha;
+          az = p1.z * (1 - alpha) + p2.z * alpha;
           astronautPosRef.current.x = ax;
           astronautPosRef.current.z = az;
           const dx = p2.x - p1.x;
           const dz = p2.z - p1.z;
-          if (Math.abs(dx) > 0.001 || Math.abs(dz) > 0.001) {
+          if (Math.abs(dx) > 0.0001 || Math.abs(dz) > 0.0001) {
             astronautHeadingRef.current = Math.atan2(dx, dz);
           }
         }
 
-        const ax = astronautPosRef.current.x;
-        const az = astronautPosRef.current.z;
-        const sample = sampleTerrain(ax, az);
-        const isMoving = isManual || isMissionPlaying;
-        const bob = isMoving ? Math.sin(Date.now() * (isShift ? 0.022 : 0.014)) * 0.004 : 0;
-        const tilt = isMoving ? Math.sin(Date.now() * (isShift ? 0.022 : 0.014)) * 0.04 : 0;
-        const ay = sample.y + 0.005 + bob;
+        const isMoving = isManual || isMissionPlayingRef.current;
+        if (isMoving) {
+          walkCycleRef.current += (isShift ? 0.24 : 0.14);
+        }
+
+        const footstepBob = isMoving ? Math.abs(Math.sin(walkCycleRef.current)) * 0.005 : 0;
+        const hipRoll = isMoving ? Math.sin(walkCycleRef.current) * 0.035 : 0;
+        const torsoPitch = isMoving ? 0.025 : 0;
+
+        const groundY = getGroundHeight(ax, az);
+        const ay = groundY + footstepBob;
 
         if (astronautGroupRef.current) {
-          astronautGroupRef.current.visible = viewMode !== 'first-person';
+          astronautGroupRef.current.visible = (viewModeRef.current !== 'first-person');
           astronautGroupRef.current.position.set(ax, ay, az);
-          astronautGroupRef.current.rotation.set(0, astronautHeadingRef.current, tilt);
+          astronautGroupRef.current.rotation.set(torsoPitch, astronautHeadingRef.current, hipRoll);
         }
         currentAstronautPosRef.current.set(ax, ay, az);
 
-        // Third person camera tracking
-        if (viewMode === 'third-person') {
-          targetLookAtRef.current.lerp(new THREE.Vector3(ax, ay + 0.08, az), 0.08);
-        } else if (viewMode === 'first-person') {
-          targetLookAtRef.current.set(
-            ax + Math.sin(astronautHeadingRef.current) * 1.5,
-            ay + 0.06,
-            az + Math.cos(astronautHeadingRef.current) * 1.5
+        // Camera Positioning in Mission Mode
+        if (viewModeRef.current === 'first-person') {
+          // 1. Inside Helmet True First-Person Eye View
+          const eyeY = ay + 0.145; // eye level inside helmet
+          const eyeX = ax + Math.sin(astronautHeadingRef.current) * 0.02;
+          const eyeZ = az + Math.cos(astronautHeadingRef.current) * 0.02;
+          
+          camera.position.set(eyeX, eyeY, eyeZ);
+          
+          const lookYaw = astronautHeadingRef.current + cameraRotationRef.current.azimuth;
+          const lookPitch = Math.max(-1.1, Math.min(1.1, cameraRotationRef.current.elevation));
+          const targetX = eyeX + Math.sin(lookYaw) * 3.0 * Math.cos(lookPitch);
+          const targetY = eyeY + Math.sin(lookPitch) * 3.0;
+          const targetZ = eyeZ + Math.cos(lookYaw) * 3.0 * Math.cos(lookPitch);
+          
+          camera.lookAt(targetX, targetY, targetZ);
+        } else if (viewModeRef.current === 'third-person') {
+          // 2. Third-Person Game Follow Camera Behind Astronaut
+          const followDist = Math.max(0.65, Math.min(2.0, cameraDistanceRef.current * 0.45));
+          const camAz = astronautHeadingRef.current + Math.PI + cameraRotationRef.current.azimuth;
+          const camEl = Math.max(0.12, Math.min(1.2, cameraRotationRef.current.elevation));
+          
+          const targetCamX = ax + Math.sin(camAz) * followDist * Math.cos(camEl);
+          const targetCamZ = az + Math.cos(camAz) * followDist * Math.cos(camEl);
+          const targetCamY = ay + 0.16 + followDist * Math.sin(camEl);
+          
+          const lookAtTarget = new THREE.Vector3(
+            ax + Math.sin(astronautHeadingRef.current) * 0.25,
+            ay + 0.11,
+            az + Math.cos(astronautHeadingRef.current) * 0.25
           );
+          
+          camera.position.lerp(new THREE.Vector3(targetCamX, Math.max(groundY + 0.04, targetCamY), targetCamZ), 0.12);
+          targetLookAtRef.current.lerp(lookAtTarget, 0.15);
+          camera.lookAt(targetLookAtRef.current);
+        } else {
+          // 3. Follow Route (Elevated overhead perspective)
+          const followDist = 2.0;
+          const camAz = astronautHeadingRef.current + Math.PI + cameraRotationRef.current.azimuth;
+          const targetCamX = ax + Math.sin(camAz) * followDist * 0.85;
+          const targetCamZ = az + Math.cos(camAz) * followDist * 0.85;
+          const targetCamY = ay + 1.1;
+          camera.position.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), 0.08);
+          targetLookAtRef.current.lerp(new THREE.Vector3(ax, ay + 0.1, az), 0.1);
+          camera.lookAt(targetLookAtRef.current);
         }
 
         // Proximity detection to science targets
+        const sample = sampleTerrain(ax, az);
         let nearest: ScienceTarget | null = null;
         let minDist = Infinity;
         scienceTargets.forEach((t) => {
@@ -544,7 +662,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
             slopeDeg: sample.slopeDeg,
             roughness: sample.roughness,
             evidenceGrade: sample.evidenceGrade,
-            distanceWalked: Number((distanceWalkedRef.current || (missionProgress * (missionRoute?.distanceKm || 12.9))).toFixed(2)),
+            distanceWalked: Number((distanceWalkedRef.current || (missionProgressRef.current * (missionRouteRef.current?.distanceKm || 12.9))).toFixed(2)),
             heading: Math.round(THREE.MathUtils.radToDeg(astronautHeadingRef.current) + 360) % 360,
             isMoving,
             isSprinting: isShift,
@@ -552,23 +670,26 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
             astronautCoords: { x: ax, y: ay, z: az },
           });
         }
+      } else {
+        // 3. Standard orbital camera for other modes
+        const az = cameraRotationRef.current.azimuth;
+        const el = cameraRotationRef.current.elevation;
+        const dist = cameraDistanceRef.current;
+        const lookAt = targetLookAtRef.current;
+
+        camera.position.set(
+          lookAt.x + dist * Math.cos(el) * Math.sin(az),
+          lookAt.y + dist * Math.sin(el),
+          lookAt.z + dist * Math.cos(el) * Math.cos(az)
+        );
+        camera.lookAt(lookAt);
       }
 
-      // Camera position
-      const az = cameraRotationRef.current.azimuth;
-      const el = cameraRotationRef.current.elevation;
-      const dist = cameraDistanceRef.current;
-      const lookAt = targetLookAtRef.current;
-
-      camera.position.set(
-        lookAt.x + dist * Math.cos(el) * Math.sin(az),
-        lookAt.y + dist * Math.sin(el),
-        lookAt.z + dist * Math.cos(el) * Math.cos(az)
-      );
-      camera.lookAt(lookAt);
-
       // Compass heading
-      const headingDeg = THREE.MathUtils.radToDeg(az) % 360;
+      const camAzimuth = cameraRotationRef.current.azimuth;
+      const headingDeg = modeRef.current === 'mission' && viewModeRef.current === 'first-person'
+        ? (THREE.MathUtils.radToDeg(astronautHeadingRef.current + camAzimuth) % 360)
+        : (THREE.MathUtils.radToDeg(camAzimuth) % 360);
       setCompassHeading(Math.round(headingDeg < 0 ? headingDeg + 360 : headingDeg));
 
       const halfWidth = width / 2;
@@ -719,6 +840,9 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
 
     const dx = p2.x - p1.x;
     const dz = p2.z - p1.z;
+    if (Math.abs(dx) > 0.0001 || Math.abs(dz) > 0.0001) {
+      currentRoverHeadingRef.current = Math.atan2(dx, dz);
+    }
     const travelDir = new THREE.Vector3(dx, 0, dz);
     if (travelDir.lengthSq() > 0.00001) {
       travelDir.normalize();
@@ -734,28 +858,18 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   // Adjust camera initialization when viewMode changes in Mission mode
   useEffect(() => {
     if (mode !== 'mission') return;
-    const ax = astronautPosRef.current.x;
-    const az = astronautPosRef.current.z;
-    const sample = sampleTerrain(ax, az);
-    const ay = sample.y + 0.005;
-
     if (viewMode === 'third-person') {
-      targetLookAtRef.current.set(ax, ay + 0.08, az);
+      cameraRotationRef.current.azimuth = 0;
+      cameraRotationRef.current.elevation = THREE.MathUtils.degToRad(18);
       cameraDistanceRef.current = 1.35;
-      cameraRotationRef.current.elevation = THREE.MathUtils.degToRad(20);
     } else if (viewMode === 'first-person') {
-      targetLookAtRef.current.set(
-        ax + Math.sin(astronautHeadingRef.current) * 2.0,
-        ay + 0.12,
-        az + Math.cos(astronautHeadingRef.current) * 2.0
-      );
-      cameraDistanceRef.current = 0.05;
-      cameraRotationRef.current.elevation = THREE.MathUtils.degToRad(5);
+      cameraRotationRef.current.azimuth = 0;
+      cameraRotationRef.current.elevation = 0;
+      cameraDistanceRef.current = 0.01;
     } else if (viewMode === 'follow-route') {
-      targetLookAtRef.current.set(ax, ay, az);
-      cameraDistanceRef.current = 4.8;
-      cameraRotationRef.current.elevation = THREE.MathUtils.degToRad(42);
-      cameraRotationRef.current.azimuth = THREE.MathUtils.degToRad(35);
+      cameraRotationRef.current.azimuth = 0;
+      cameraRotationRef.current.elevation = THREE.MathUtils.degToRad(35);
+      cameraDistanceRef.current = 2.4;
     }
   }, [mode, viewMode]);
 
@@ -1087,9 +1201,11 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
     const dy = e.clientY - prevMousePosRef.current.y;
 
     cameraRotationRef.current.azimuth -= dx * 0.006;
+    const minEl = viewMode === 'first-person' ? -THREE.MathUtils.degToRad(55) : THREE.MathUtils.degToRad(8);
+    const maxEl = viewMode === 'first-person' ? THREE.MathUtils.degToRad(55) : THREE.MathUtils.degToRad(80);
     cameraRotationRef.current.elevation = Math.max(
-      THREE.MathUtils.degToRad(10),
-      Math.min(THREE.MathUtils.degToRad(80), cameraRotationRef.current.elevation + dy * 0.006)
+      minEl,
+      Math.min(maxEl, cameraRotationRef.current.elevation + dy * 0.006)
     );
 
     prevMousePosRef.current = { x: e.clientX, y: e.clientY };
@@ -1446,6 +1562,71 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
           </div>
           <div className="w-[1px] h-3 bg-[#D94B24]" />
           <div className="w-2.5 h-2.5 rounded-full border-2 border-white bg-[#D94B24] shadow-xs" />
+        </div>
+      )}
+
+      {/* 5.5 Astronaut First-Person Helmet Visor HUD Overlay */}
+      {mode === 'mission' && viewMode === 'first-person' && (
+        <div className="absolute inset-0 pointer-events-none z-25 overflow-hidden flex flex-col justify-between">
+          {/* Curved Visor Frame Border Vignette */}
+          <div className="absolute inset-0 pointer-events-none border-[18px] border-black/40 rounded-[48px] shadow-[inset_0_0_80px_rgba(0,0,0,0.85)]">
+            <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-gradient-to-br from-amber-400/10 via-transparent to-transparent blur-2xl pointer-events-none" />
+            <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-gradient-to-tl from-amber-500/10 via-transparent to-transparent blur-2xl pointer-events-none" />
+          </div>
+
+          {/* Top Visor Header Readouts */}
+          <div className="relative w-full pt-16 px-6 flex items-start justify-between pointer-events-none">
+            {/* Left Tactical Readout with Compass */}
+            <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-0.5 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/20 text-white font-mono text-[9.5px]">
+                <span className="text-[#34D399] font-bold flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-pulse" />
+                  EVA SUIT // HUD V4.2
+                </span>
+                <span className="text-white/70">INTEGRITY: 100% NOMINAL</span>
+              </div>
+
+              <div className="flex items-center gap-2 bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/25 text-white font-mono shadow-md">
+                <span className="text-[9px] text-[#C94726] font-bold">BEARING</span>
+                <span className="text-[12px] font-black text-white px-1.5 py-0.5 rounded bg-white/10 border border-white/20">
+                  {compassHeading}° {compassHeading < 22 || compassHeading >= 337 ? 'N' : compassHeading < 67 ? 'NE' : compassHeading < 112 ? 'E' : compassHeading < 157 ? 'SE' : compassHeading < 202 ? 'S' : compassHeading < 247 ? 'SW' : compassHeading < 292 ? 'W' : 'NW'}
+                </span>
+              </div>
+            </div>
+
+            {/* Right Location Readout */}
+            <div className="flex flex-col gap-0.5 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/20 text-white font-mono text-[9.5px] text-right">
+              <span className="text-[#38BDF8] font-bold">GALE CRATER // MT. SHARP</span>
+              <span className="text-white/70">RAD: 0.21 mSv/d • ATM: 610 Pa</span>
+            </div>
+          </div>
+
+          {/* Center Martian Holographic Targeting Reticle */}
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="relative w-44 h-44 flex items-center justify-center">
+              <div className="absolute inset-0 rounded-full border border-dashed border-[#C94726]/40 animate-[spin_60s_linear_infinite]" />
+              <div className="w-16 h-16 border-t-2 border-b-2 border-[#38BDF8]/70 flex items-center justify-center">
+                <div className="w-8 h-8 border-l-2 border-r-2 border-[#38BDF8]/70 flex items-center justify-center">
+                  <div className="w-1.5 h-1.5 rounded-full bg-[#C94726]" />
+                </div>
+              </div>
+              <div className="absolute -bottom-6 bg-black/75 px-2 py-0.5 rounded text-[9px] font-mono text-white/90 border border-white/20">
+                RANGEFINDER: TERRAIN SURFACE
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Visor Status Banner */}
+          <div className="relative w-full pb-3 px-8 flex items-center justify-center pointer-events-none">
+            <div className="bg-black/80 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/20 text-white font-mono text-[10px] flex items-center gap-2 shadow-lg">
+              <span className="w-2 h-2 rounded-full bg-[#C94726] animate-pulse" />
+              <span className="text-white font-bold">ASTRONAUT FIRST-PERSON HELMET POV</span>
+              <span className="text-white/40">•</span>
+              <span className="text-white/80">DRAG MOUSE TO LOOK AROUND</span>
+              <span className="text-white/40">•</span>
+              <span className="text-white/80">[W][A][S][D] TO WALK</span>
+            </div>
+          </div>
         </div>
       )}
 
