@@ -16,7 +16,10 @@ data/external/*
 !data/external/README.md
 !data/external/.gitkeep
 
-# Allow manifests and tiny metadata fixtures only
+# Temporary test screenshots
+/*.png
+!public/**
+!assets/**
 data/manifests/*.json
 data/manifests/*.csv
 !data/manifests/README.md
