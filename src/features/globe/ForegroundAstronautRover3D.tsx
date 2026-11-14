@@ -216,3 +216,4 @@ export const ForegroundAstronautRover3D: React.FC<ForegroundAstronautRover3DProp
     />
   );
 };
+

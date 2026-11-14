@@ -1,5 +1,4 @@
 import puppeteer from 'puppeteer-core';
-import path from 'path';
 
 async function capture() {
   const browser = await puppeteer.launch({
@@ -11,20 +10,29 @@ async function capture() {
   const page = await browser.newPage();
   await page.setViewport({ width: 1672, height: 941, deviceScaleFactor: 1 });
 
-  console.log('Navigating to Home (http://localhost:3000/)...');
-  await page.goto('http://localhost:3000/', { waitUntil: 'networkidle0', timeout: 30000 });
-  await new Promise((r) => setTimeout(r, 3500)); // allow Three.js models to load
-  await page.screenshot({ path: 'home_screen_verified_1672x941.png', fullPage: false });
-  console.log('Saved home_screen_verified_1672x941.png');
+  // 1. Terrain Intelligence
+  console.log('Navigating to Terrain Intelligence (http://localhost:3000/terrain)...');
+  await page.goto('http://localhost:3000/terrain', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await new Promise((r) => setTimeout(r, 5000)); // allow 3D Gale Crater to load & render
+  await page.screenshot({ path: 'terrain_intelligence_verified_1672x941.png', fullPage: false });
+  console.log('Saved terrain_intelligence_verified_1672x941.png');
 
-  console.log('Navigating to Explore Mars (http://localhost:3000/explore)...');
-  await page.goto('http://localhost:3000/explore', { waitUntil: 'networkidle0', timeout: 30000 });
-  await new Promise((r) => setTimeout(r, 3500)); // allow 3D Mars globe to load
-  await page.screenshot({ path: 'explore_mars_verified_1672x941.png', fullPage: false });
-  console.log('Saved explore_mars_verified_1672x941.png');
+  // 2. Mission Planner
+  console.log('Navigating to Mission Planner (http://localhost:3000/planner)...');
+  await page.goto('http://localhost:3000/planner', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await new Promise((r) => setTimeout(r, 5000)); // allow 3D routes to render
+  await page.screenshot({ path: 'mission_planner_verified_1672x941.png', fullPage: false });
+  console.log('Saved mission_planner_verified_1672x941.png');
+
+  // 3. Science Explorer
+  console.log('Navigating to Science Explorer (http://localhost:3000/science)...');
+  await page.goto('http://localhost:3000/science', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await new Promise((r) => setTimeout(r, 5000)); // allow 3D targets to render
+  await page.screenshot({ path: 'science_explorer_verified_1672x941.png', fullPage: false });
+  console.log('Saved science_explorer_verified_1672x941.png');
 
   await browser.close();
-  console.log('Done!');
+  console.log('All screenshots captured successfully!');
 }
 
 capture().catch((err) => {

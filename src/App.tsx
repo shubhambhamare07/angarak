@@ -2,6 +2,9 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { HomePage } from './pages/HomePage';
 import { ExplorePage } from './pages/ExplorePage';
+import { TerrainPage } from './pages/TerrainPage';
+import { PlannerPage } from './pages/PlannerPage';
+import { SciencePage } from './pages/SciencePage';
 import { PlaceholderScreen } from './pages/PlaceholderScreen';
 
 export const App: React.FC = () => {
@@ -14,44 +17,14 @@ export const App: React.FC = () => {
         {/* Screen 02: Explore Mars (Fully Implemented) */}
         <Route path="/explore" element={<ExplorePage />} />
 
-        {/* Screen 03: Terrain Intelligence */}
-        <Route 
-          path="/terrain" 
-          element={
-            <PlaceholderScreen 
-              screenNumber="03"
-              title="Terrain Intelligence"
-              route="/terrain"
-              description="Analyze Martian terrain using NASA data — elevation, slope, roughness and the Terrain Evidence Mask."
-            />
-          } 
-        />
+        {/* Screen 03: Terrain Intelligence (Fully Implemented) */}
+        <Route path="/terrain" element={<TerrainPage />} />
 
-        {/* Screen 04: Mission Planner */}
-        <Route 
-          path="/planner" 
-          element={
-            <PlaceholderScreen 
-              screenNumber="04"
-              title="Mission Planner"
-              route="/planner"
-              description="Compute evidence-aware routes across Gale Crater using NASA terrain data, slope, roughness and data reliability."
-            />
-          } 
-        />
+        {/* Screen 04: Mission Planner (Fully Implemented) */}
+        <Route path="/planner" element={<PlannerPage />} />
 
-        {/* Screen 05: Science Explorer */}
-        <Route 
-          path="/science" 
-          element={
-            <PlaceholderScreen 
-              screenNumber="05"
-              title="Science Explorer"
-              route="/science"
-              description="Discover and analyze key scientific observations from NASA Mars missions — rover targets, drill sites, and geological features."
-            />
-          } 
-        />
+        {/* Screen 05: Science Explorer (Fully Implemented) */}
+        <Route path="/science" element={<SciencePage />} />
 
         {/* Screen 06: Curiosity Rover Replay */}
         <Route 
