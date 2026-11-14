@@ -24,7 +24,7 @@ export const HomePage: React.FC = () => {
           <img 
             src="/images/background-image-home-screen.png"
             alt="Martian exploration landscape with Mars globe, astronaut and rover"
-            className="w-full h-full object-cover object-center"
+            className="w-full h-full object-cover object-center animate-hero-bg"
           />
           
           {/* Epistemic badge for synthetic demonstration visual */}
@@ -42,7 +42,7 @@ export const HomePage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             
             {/* Left Editorial Section (Cols 1 to 5) */}
-            <div className="lg:col-span-5 flex flex-col text-left z-20 pt-1">
+            <div className="lg:col-span-5 flex flex-col text-left z-20 pt-1 animate-hero-fade">
               
               {/* Eyebrow Label with terracotta bar */}
               <div className="flex items-center gap-2.5 mb-3.5 select-none">
@@ -53,18 +53,18 @@ export const HomePage: React.FC = () => {
               </div>
 
               {/* Main Headline: Exactly two lines */}
-              <h1 className="font-extrabold text-[48px] xl:text-[54px] 2xl:text-[58px] leading-[1.04] tracking-[-0.035em] text-[#111111] mb-3.5 max-w-[540px]">
+              <h1 className="font-extrabold text-[48px] xl:text-[54px] 2xl:text-[58px] leading-[1.04] tracking-[-0.035em] text-[#111111] mb-3.5 max-w-[540px] animate-hero-fade-delay-1">
                 A new perspective <br />
                 on <span className="text-[#C94726] italic font-serif">Mars.</span>
               </h1>
 
               {/* Description Copy */}
-              <p className="text-[15px] leading-[1.5] text-[#444444] max-w-[460px] mb-6 font-normal">
+              <p className="text-[15px] leading-[1.5] text-[#444444] max-w-[460px] mb-6 font-normal animate-hero-fade-delay-1">
                 Explore the Martian surface with real NASA mission data, understand terrain uncertainty, and plan evidence-based exploration traverses for future human missions.
               </p>
 
               {/* Dual Action CTA Buttons */}
-              <div className="flex items-center gap-3.5 mb-6">
+              <div className="flex items-center gap-3.5 mb-6 animate-hero-fade-delay-2">
                 {/* Primary CTA: Explore Mars */}
                 <Link
                   to="/explore"
@@ -85,14 +85,18 @@ export const HomePage: React.FC = () => {
               </div>
 
               {/* Three Product Feature Indicators */}
-              <div className="grid grid-cols-1 gap-2.5 border-t border-[#EAEAEA] max-w-[490px] pt-3">
+              <div className="grid grid-cols-1 gap-2.5 border-t border-[#EAEAEA] max-w-[490px] pt-3 animate-hero-fade-delay-3">
                 {/* Feature 1: Real NASA Data */}
                 <Link 
                   to="/data" 
                   className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[#E8E8E8] bg-white px-3.5 py-3 text-left shadow-[0_3px_10px_rgba(17,17,17,0.045)] transition-all hover:-translate-y-0.5 hover:border-[#D9D9D9] hover:shadow-[0_6px_16px_rgba(17,17,17,0.08)]"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FDF3F0] text-[#C94726] transition-colors group-hover:bg-[#FBE9E4]">
-                    <Layers className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FAFAFA] border border-[#E0E0E0] p-1.5 shadow-2xs group-hover:border-[#C94726]/40 transition-colors">
+                    <img 
+                      src="/images/nasa-seal-logo.webp" 
+                      alt="NASA Official Seal" 
+                      className="w-full h-full object-contain"
+                    />
                   </div>
                   <div className="min-w-0">
                     <h2 className="font-bold text-[14px] text-[#111111] leading-tight group-hover:text-[#C94726] transition-colors">
@@ -147,7 +151,7 @@ export const HomePage: React.FC = () => {
             <div className="hidden lg:block lg:col-span-5" />
 
             {/* Right Mars Profile Column (Cols 11 to 12) */}
-            <div className="hidden lg:block lg:col-span-2 pt-2 flex justify-end">
+            <div className="hidden lg:block lg:col-span-2 pt-2 flex justify-end animate-hero-slide-right">
               <div className="w-full max-w-[230px] ml-auto rounded-[18px] border border-[#E8E8E8] bg-white px-4 py-4 shadow-[0_8px_24px_rgba(17,17,17,0.06)]">
                 <PlanetaryProfile />
               </div>
@@ -156,7 +160,7 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* Lower Hero Foreground Layer: Featured Destination Card (Left) */}
-          <div className="relative w-full flex items-end justify-between pb-5 z-20">
+          <div className="relative w-full flex items-end justify-between pb-5 z-20 animate-hero-fade-delay-2">
             <FeaturedGaleCard />
 
             {/* Astronaut & Rover are situated in the background artwork on the right */}

@@ -87,6 +87,7 @@ interface GaleCrater3DViewerProps {
   missionProgress?: number; // 0.0 to 1.0
   onMissionProgressChange?: (progress: number) => void;
   viewMode?: 'third-person' | 'first-person' | 'follow-route';
+  explorationMode?: 'route' | 'free';
   isMissionPlaying?: boolean;
   showRouteOverlay?: boolean;
   showEvidenceOverlay?: boolean;
@@ -123,6 +124,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   missionProgress = 0.53,
   onMissionProgressChange,
   viewMode = 'third-person',
+  explorationMode = 'route',
   isMissionPlaying = false,
   showRouteOverlay = true,
   showEvidenceOverlay = true,
@@ -169,10 +171,28 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   const keysDownRef = useRef<{ [key: string]: boolean }>({});
   const lastTelemetryTimeRef = useRef<number>(0);
   const [nearbyTarget, setNearbyTarget] = useState<ScienceTarget | null>(null);
+  const nearbyTargetRef = useRef<ScienceTarget | null>(null);
+  const lastProximityTimeRef = useRef<number>(0);
+  const onTargetClickRef = useRef(onTargetClick);
+  useEffect(() => { onTargetClickRef.current = onTargetClick; }, [onTargetClick]);
+
+  const isUserWalkingRef = useRef<boolean>(false);
+  const explorationModeRef = useRef(explorationMode);
+  useEffect(() => {
+    explorationModeRef.current = explorationMode;
+    if (explorationMode === 'route') {
+      isUserWalkingRef.current = false;
+    }
+  }, [explorationMode]);
 
   // Synchronized refs for fresh access inside animation loop
   const isMissionPlayingRef = useRef(isMissionPlaying);
-  useEffect(() => { isMissionPlayingRef.current = isMissionPlaying; }, [isMissionPlaying]);
+  useEffect(() => { 
+    isMissionPlayingRef.current = isMissionPlaying;
+    if (isMissionPlaying) {
+      isUserWalkingRef.current = false;
+    }
+  }, [isMissionPlaying]);
 
   const missionProgressRef = useRef(missionProgress);
   useEffect(() => { missionProgressRef.current = missionProgress; }, [missionProgress]);
@@ -199,39 +219,60 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
 
   const currentRoverHeadingRef = useRef<number>(0);
 
-  // Sync initial astronaut position from route if present
+  // Sync initial astronaut position from route if present (only when not manually exploring)
   useEffect(() => {
     if (mode === 'mission' && missionRoute?.points && missionRoute.points.length > 0) {
-      const idx = Math.max(0, Math.min(missionRoute.points.length - 1, Math.floor(missionProgress * (missionRoute.points.length - 1))));
-      const p = missionRoute.points[idx] || missionRoute.points[0];
-      astronautPosRef.current = { x: p.x, z: p.z };
-      currentAstronautPosRef.current.set(p.x, p.y + 0.045, p.z);
+      if (!isUserWalkingRef.current || explorationMode === 'route') {
+        const idx = Math.max(0, Math.min(missionRoute.points.length - 1, Math.floor(missionProgress * (missionRoute.points.length - 1))));
+        const p = missionRoute.points[idx] || missionRoute.points[0];
+        astronautPosRef.current = { x: p.x, z: p.z };
+        currentAstronautPosRef.current.set(p.x, p.y + 0.045, p.z);
+      }
     }
-  }, [mode, missionRoute, missionProgress]);
+  }, [mode, missionRoute, explorationMode]);
 
-  // Window Keyboard Listeners for WASD Character Controller (Mission mode)
+  // Window Keyboard Listeners for WASD Character Controller (Mission mode) - bound once
   useEffect(() => {
     if (mode !== 'mission') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
-      keysDownRef.current[e.code] = true;
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      const code = e.code;
+      const key = e.key ? e.key.toLowerCase() : '';
+      keysDownRef.current[code] = true;
+      if (key) keysDownRef.current[key] = true;
+
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(code) ||
+          ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(key)) {
         e.preventDefault();
       }
-      if (e.code === 'KeyE' && nearbyTarget) {
-        onTargetClick?.(nearbyTarget.name);
+      if ((code === 'KeyE' || key === 'e') && nearbyTargetRef.current) {
+        onTargetClickRef.current?.(nearbyTargetRef.current.name);
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      keysDownRef.current[e.code] = false;
+      const code = e.code;
+      const key = e.key ? e.key.toLowerCase() : '';
+      keysDownRef.current[code] = false;
+      if (key) keysDownRef.current[key] = false;
+    };
+    const onBlur = () => {
+      keysDownRef.current = {};
+      isDraggingRef.current = false;
+    };
+    const onWindowMouseUp = () => {
+      isDraggingRef.current = false;
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('mouseup', onWindowMouseUp);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('mouseup', onWindowMouseUp);
     };
-  }, [mode, nearbyTarget, onTargetClick]);
+  }, [mode]);
 
   // Three.js internal refs
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -464,16 +505,24 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
     let animationFrameId: number;
     const verticalRaycaster = new THREE.Raycaster();
     const downVector = new THREE.Vector3(0, -1, 0);
+    const heightCache = new Map<string, number>();
 
     const getGroundHeight = (x: number, z: number): number => {
+      const key = `${Math.round(x * 80)},${Math.round(z * 80)}`;
+      const cached = heightCache.get(key);
+      if (cached !== undefined) return cached;
+
+      let h = sampleTerrain(x, z).y;
       if (terrainMeshesRef.current && terrainMeshesRef.current.length > 0) {
         verticalRaycaster.set(new THREE.Vector3(x, 4.0, z), downVector);
-        const hits = verticalRaycaster.intersectObjects(terrainMeshesRef.current, true);
+        const hits = verticalRaycaster.intersectObjects(terrainMeshesRef.current, false);
         if (hits.length > 0) {
-          return hits[0].point.y;
+          h = hits[0].point.y;
         }
       }
-      return sampleTerrain(x, z).y;
+      if (heightCache.size > 2500) heightCache.clear();
+      heightCache.set(key, h);
+      return h;
     };
 
     const animate = () => {
@@ -504,22 +553,23 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         camera.lookAt(targetLookAtRef.current);
       } else if (modeRef.current === 'mission') {
         // 2. Astronaut Mission Mode: Character controller & follow/first-person camera
-        const isW = !!keysDownRef.current['KeyW'] || !!keysDownRef.current['ArrowUp'];
-        const isS = !!keysDownRef.current['KeyS'] || !!keysDownRef.current['ArrowDown'];
-        const isA = !!keysDownRef.current['KeyA'] || !!keysDownRef.current['ArrowLeft'];
-        const isD = !!keysDownRef.current['KeyD'] || !!keysDownRef.current['ArrowRight'];
-        const isShift = !!keysDownRef.current['ShiftLeft'] || !!keysDownRef.current['ShiftRight'];
+        const isW = !!keysDownRef.current['KeyW'] || !!keysDownRef.current['w'] || !!keysDownRef.current['ArrowUp'];
+        const isS = !!keysDownRef.current['KeyS'] || !!keysDownRef.current['s'] || !!keysDownRef.current['ArrowDown'];
+        const isA = !!keysDownRef.current['KeyA'] || !!keysDownRef.current['a'] || !!keysDownRef.current['ArrowLeft'];
+        const isD = !!keysDownRef.current['KeyD'] || !!keysDownRef.current['d'] || !!keysDownRef.current['ArrowRight'];
+        const isShift = !!keysDownRef.current['ShiftLeft'] || !!keysDownRef.current['ShiftRight'] || !!keysDownRef.current['shift'];
         const isManual = isW || isS || isA || isD;
 
         let ax = astronautPosRef.current.x;
         let az = astronautPosRef.current.z;
 
         if (isManual) {
+          isUserWalkingRef.current = true;
           const azCam = cameraRotationRef.current.azimuth;
           const fwdX = -Math.sin(azCam);
           const fwdZ = -Math.cos(azCam);
-          const rightX = -Math.cos(azCam);
-          const rightZ = Math.sin(azCam);
+          const rightX = Math.cos(azCam);
+          const rightZ = -Math.sin(azCam);
 
           let moveX = 0;
           let moveZ = 0;
@@ -532,26 +582,25 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
           if (len > 0.001) {
             moveX /= len;
             moveZ /= len;
-            const speed = isShift ? 0.016 : 0.007;
-            ax = Math.max(-2.4, Math.min(2.4, ax + moveX * speed));
-            az = Math.max(-2.4, Math.min(2.4, az + moveZ * speed));
+            const speed = isShift ? 0.018 : 0.009;
+            ax = Math.max(-3.5, Math.min(3.5, ax + moveX * speed));
+            az = Math.max(-3.5, Math.min(3.5, az + moveZ * speed));
             astronautPosRef.current.x = ax;
             astronautPosRef.current.z = az;
             astronautHeadingRef.current = Math.atan2(moveX, moveZ);
             distanceWalkedRef.current += speed * 7.45;
           }
-        } else if (missionRouteRef.current?.points && missionRouteRef.current.points.length > 1) {
+        } else if (isMissionPlayingRef.current && missionRouteRef.current?.points && missionRouteRef.current.points.length > 1) {
+          isUserWalkingRef.current = false;
           const points = missionRouteRef.current.points;
           const numPoints = points.length;
 
           // If mission is playing, advance progress smoothly
-          if (isMissionPlayingRef.current) {
-            missionProgressRef.current = Math.min(1.0, missionProgressRef.current + 0.0004);
-            if (missionProgressRef.current >= 1.0) {
-              missionProgressRef.current = 1.0;
-            }
-            onMissionProgressChange?.(missionProgressRef.current);
+          missionProgressRef.current = Math.min(1.0, missionProgressRef.current + 0.0004);
+          if (missionProgressRef.current >= 1.0) {
+            missionProgressRef.current = 1.0;
           }
+          onMissionProgressChange?.(missionProgressRef.current);
 
           const progressIdx = Math.max(0, Math.min(numPoints - 1, missionProgressRef.current * (numPoints - 1)));
           const i = Math.floor(progressIdx);
@@ -568,6 +617,10 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
           if (Math.abs(dx) > 0.0001 || Math.abs(dz) > 0.0001) {
             astronautHeadingRef.current = Math.atan2(dx, dz);
           }
+        } else {
+          // Free standing / idle at current position — zero snapping back
+          ax = astronautPosRef.current.x;
+          az = astronautPosRef.current.z;
         }
 
         const isMoving = isManual || isMissionPlayingRef.current;
@@ -636,22 +689,30 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
           camera.lookAt(targetLookAtRef.current);
         }
 
-        // Proximity detection to science targets
-        const sample = sampleTerrain(ax, az);
-        let nearest: ScienceTarget | null = null;
-        let minDist = Infinity;
-        scienceTargets.forEach((t) => {
-          const d = Math.hypot(t.localCoords.x - ax, t.localCoords.z - az);
-          if (d < minDist) {
-            minDist = d;
-            nearest = t;
-          }
-        });
-        const isNear = minDist < 0.35;
-        setNearbyTarget(isNear ? nearest : null);
-
-        // Emit telemetry callback throttled
+        // Proximity detection to science targets (throttled to 150ms and only setState on change)
         const now = performance.now();
+        const sample = sampleTerrain(ax, az);
+        if (now - lastProximityTimeRef.current > 150) {
+          lastProximityTimeRef.current = now;
+          let nearestCandidate: ScienceTarget | null = null;
+          let minDist = Infinity;
+          for (let ti = 0; ti < scienceTargets.length; ti++) {
+            const t = scienceTargets[ti];
+            const d = Math.hypot(t.localCoords.x - ax, t.localCoords.z - az);
+            if (d < minDist) {
+              minDist = d;
+              nearestCandidate = t;
+            }
+          }
+          const nextTarget: ScienceTarget | null = minDist < 0.35 ? nearestCandidate : null;
+          const prevName = nearbyTargetRef.current ? nearbyTargetRef.current.name : null;
+          const nextName = nextTarget ? nextTarget.name : null;
+          if (prevName !== nextName) {
+            nearbyTargetRef.current = nextTarget;
+            setNearbyTarget(nextTarget);
+          }
+        }
+        const activeNearestTarget = nearbyTargetRef.current;
         if (now - lastTelemetryTimeRef.current > 100) {
           lastTelemetryTimeRef.current = now;
           const { lat, lon } = localCoordsToLatLon(ax, az);
@@ -666,7 +727,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
             heading: Math.round(THREE.MathUtils.radToDeg(astronautHeadingRef.current) + 360) % 360,
             isMoving,
             isSprinting: isShift,
-            nearestTarget: isNear ? nearest : null,
+            nearestTarget: activeNearestTarget,
             astronautCoords: { x: ax, y: ay, z: az },
           });
         }

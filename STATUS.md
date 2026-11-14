@@ -1,8 +1,8 @@
 # ANGARAK — Current Project Status
 
-**Last Updated**: 2026-11-14T23:45:00+05:30
+**Last Updated**: 2026-11-15T00:10:00+05:30
 **Current Phase**: PHASE 2 — SCREEN-BY-SCREEN IMPLEMENTATION & SCIENTIFIC INTELLIGENCE  
-**Active Milestone**: SCREEN 02 (EXPLORE MARS REGIONAL DOCK & SITES) & SCREEN 07 (MISSION MODE LAYER SWITCHING) COMPLETE & VERIFIED AT 1672 × 941  
+**Active Milestone**: HOME SCREEN REFINED ANIMATIONS, NASA SEAL UNIFICATION & MISSION MODE WASD LOCOMOTION FIX VERIFIED  
 **Milestone Status**: FULL PRODUCTION READINESS — READY FOR FINAL DEPLOYMENT WITH ZERO BUILD ERRORS  
 
 ---
@@ -11,8 +11,8 @@
 
 All 8 major screens of **ANGARAK (अंगारक)** are now fully implemented, functional, and verified at the reference desktop viewport of **1672 × 941** with **zero document-level page scrolling**:
 
-1. **Screen 01: Home (`/`)** — Real NASA 3D Mars globe (`24881_Mars_1_6792.glb`), 3D Astronaut (`astronaut.glb`), and 3D Curiosity Rover (`curiosity-rover.glb`).
-2. **Screen 02: Explore Mars (`/explore`)** — Interactive planetary globe with authentic NASA multi-layer textures, 4 featured destinations, and detailed planetary metrics.
+1. **Screen 01: Home (`/`)** — Real NASA 3D Mars globe (`24881_Mars_1_6792.glb`), 3D Astronaut (`astronaut.glb`), and 3D Curiosity Rover (`curiosity-rover.glb`), enhanced with minimal Apple-grade entrance animations (`.animate-hero-fade`, `.animate-hero-bg`, `.animate-hero-slide-right`) and authentic NASA seal.
+2. **Screen 02: Explore Mars (`/explore`)** — Interactive planetary globe with authentic NASA multi-layer textures, regional views (Gale Crater, Jezero Crater, Olympus Mons, Valles Marineris) with rectangular orbital image layers, 4 featured destinations, and detailed planetary metrics.
 3. **Screen 03: Terrain Intelligence (`/terrain`)** — The user's provided authentic 3D Gale Crater model (`gale_crater_mars.glb`), 8 interactive scientific layers, live raycast point analysis, USGS DEM provenance modal, interactive elevation profile, and ground-truth traverse insights.
 4. **Screen 04: Mission Planner (`/planner`)** — Upgraded into a genuinely functional Mars surface route-planning workstation:
    - **Point-to-Point Planning**: Select from 12 authentic Gale Crater locations, pick directly on 3D terrain canvas with live raycasting, or enter manual Lat/Lon coordinates with DEM out-of-bounds AOI validation.

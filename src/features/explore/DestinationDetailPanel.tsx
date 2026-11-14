@@ -52,8 +52,8 @@ export const DestinationDetailPanel: React.FC<DestinationDetailPanelProps> = ({
             <h2 className="font-display font-extrabold text-[22px] text-[#111111] leading-tight">
               {destination.displayName}
             </h2>
-            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EBF7F0] border border-[#D1F0DC] text-[#25865A] text-[10.5px] font-semibold whitespace-nowrap">
-              <CheckCircle2 className="w-3 h-3" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FAFAFA] border border-[#E0E0E0] text-[#111111] text-[10.5px] font-semibold whitespace-nowrap shadow-2xs">
+              <img src="/images/nasa-seal-logo.webp" alt="NASA Seal" className="w-3.5 h-3.5 object-contain" />
               <span>{destination.verificationStatus}</span>
             </div>
           </div>

@@ -12,21 +12,13 @@ export const Footer: React.FC = () => {
           
           {/* Column 1: Brand Info */}
           <div className="lg:col-span-2 space-y-4">
-            <Link to="/" className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full overflow-hidden shadow-sm flex-shrink-0">
-                <svg viewBox="0 0 100 100" className="w-full h-full">
-                  <defs>
-                    <radialGradient id="ftMarsGrad" cx="35%" cy="30%" r="70%">
-                      <stop offset="0%" stopColor="#F49575" />
-                      <stop offset="40%" stopColor="#C94726" />
-                      <stop offset="80%" stopColor="#7E240D" />
-                      <stop offset="100%" stopColor="#3B0E03" />
-                    </radialGradient>
-                  </defs>
-                  <circle cx="50" cy="50" r="49" fill="url(#ftMarsGrad)" />
-                  <ellipse cx="60" cy="38" rx="8" ry="6" fill="#581708" opacity="0.65" />
-                  <ellipse cx="36" cy="64" rx="11" ry="8" fill="#4B1306" opacity="0.6" />
-                </svg>
+            <Link to="/" className="flex items-center gap-3 group">
+              <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center transition-transform duration-300 group-hover:scale-105">
+                <img 
+                  src="/images/angarak-logo.png" 
+                  alt="ANGARAK Logo" 
+                  className="w-full h-full object-contain"
+                />
               </div>
               <div className="flex items-baseline gap-1.5 select-none">
                 <span className="font-display font-extrabold text-[22px] tracking-tight text-[#111111]">

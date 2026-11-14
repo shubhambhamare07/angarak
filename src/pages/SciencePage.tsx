@@ -109,7 +109,8 @@ export const SciencePage: React.FC = () => {
             <span className="text-[10px] font-mono uppercase tracking-widest text-[#D94B24] font-bold">
               SCIENCE EXPLORER
             </span>
-            <span className="text-[10px] bg-[#FFF0E9] text-[#D94B24] px-1.5 py-0.5 rounded font-mono font-medium">
+            <span className="text-[10px] bg-[#FFF0E9] text-[#D94B24] px-2 py-0.5 rounded-full font-mono font-medium flex items-center gap-1.5 border border-[#D94B24]/20 shadow-2xs">
+              <img src="/images/nasa-seal-logo.webp" alt="NASA Seal" className="w-3.5 h-3.5 object-contain" />
               NASA PDS ARCHIVE SYNCHRONIZED
             </span>
           </div>

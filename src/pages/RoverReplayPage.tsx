@@ -741,8 +741,8 @@ export const RoverReplayPage: React.FC = () => {
                 <h3 className="text-[15px] font-extrabold text-[#111111] tracking-tight">
                   {currentWaypoint.name}
                 </h3>
-                <span className="flex items-center gap-1 text-[9.5px] font-bold text-[#34A853] bg-[#E6F4EA] px-2 py-0.5 rounded-full">
-                  <CheckCircle2 className="w-3 h-3" />
+                <span className="flex items-center gap-1.5 text-[9.5px] font-bold text-[#111111] bg-[#FAFAFA] border border-[#E0E0E0] px-2 py-0.5 rounded-full shadow-2xs">
+                  <img src="/images/nasa-seal-logo.webp" alt="NASA Seal" className="w-3.5 h-3.5 object-contain" />
                   NASA Verified
                 </span>
               </div>

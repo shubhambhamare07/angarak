@@ -487,6 +487,7 @@ export const MissionPage: React.FC = () => {
           <div className="flex-1 bg-white rounded-2xl border border-[#EAEAEA] shadow-xs relative overflow-hidden flex flex-col">
             <GaleCrater3DViewer
               mode="mission"
+              explorationMode={explorationMode}
               activeLayers={activeLayers}
               layerOpacity={{
                 'surface-imagery': 100,

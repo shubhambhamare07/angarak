@@ -1089,8 +1089,8 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
           onClick={() => setNasaModalOpen(true)}
           className="group flex items-center gap-2.5 bg-white/95 hover:bg-white backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#EAEAEA] shadow-sm transition-all duration-200 hover:border-[#C94726]/40"
         >
-          <div className="w-5 h-5 rounded-full bg-[#0B3D91] flex items-center justify-center text-[7.5px] font-black text-white">
-            NASA
+          <div className="w-6 h-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-[#EAEAEA] bg-white shadow-2xs">
+            <img src="/images/nasa-seal-logo.webp" alt="NASA Seal" className="w-full h-full object-contain" />
           </div>
           <div className="text-left">
             <span className="block text-[10.5px] font-semibold text-[#111111] group-hover:text-[#C94726] transition-colors leading-none">
@@ -1131,8 +1131,8 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
           >
             <div className="flex items-center justify-between pb-3 border-b border-[#F0F0F0]">
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-full bg-[#0B3D91] flex items-center justify-center text-[9px] font-black text-white">
-                  NASA
+                <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-[#EAEAEA] bg-white shadow-2xs">
+                  <img src="/images/nasa-seal-logo.webp" alt="NASA Seal" className="w-full h-full object-contain" />
                 </div>
                 <div>
                   <h3 className="font-bold text-[16px] text-[#111111]">NASA Planetary Data Provenance</h3>

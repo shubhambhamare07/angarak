@@ -669,8 +669,8 @@ export const TerrainPage: React.FC = () => {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="font-bold text-xs text-[#171717]">Data Provenance</span>
-                <span className="text-[9px] font-mono text-[#25865A] flex items-center gap-1 font-semibold">
-                  <CheckCircle2 className="w-3 h-3 text-[#25865A]" />
+                <span className="text-[9px] font-mono text-[#111111] flex items-center gap-1.5 font-semibold bg-white border border-[#E0E0E0] px-2 py-0.5 rounded-full shadow-2xs">
+                  <img src="/images/nasa-seal-logo.webp" alt="NASA Seal" className="w-3.5 h-3.5 object-contain" />
                   NASA PDS VERIFIED
                 </span>
               </div>
