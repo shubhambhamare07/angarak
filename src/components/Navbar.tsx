@@ -16,6 +16,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectDestination }) => {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const navLinks = [
+    { label: 'Home', path: '/' },
     { label: 'Explore Mars', path: '/explore' },
     { label: 'Terrain Intelligence', path: '/terrain' },
     { label: 'Mission Planner', path: '/planner' },
@@ -66,55 +67,50 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectDestination }) => {
   return (
     <>
       <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-[#EAEAEA]">
-        <div className="max-w-[1720px] mx-auto px-6 sm:px-10 lg:px-12 h-[70px] flex items-center justify-between">
+        <div className="max-w-[1720px] mx-auto px-6 sm:px-8 lg:px-10 h-[74px] flex items-center justify-between">
           
           {/* Left: Brand Identity */}
           <Link 
             to="/" 
-            className="flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94726] rounded-lg"
+            className="flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94725] rounded-lg flex-shrink-0"
             aria-label="ANGARAK Home"
           >
-            {/* Circular Mars Icon */}
-            <div className="relative w-[38px] h-[38px] rounded-full overflow-hidden shadow-xs flex-shrink-0 transition-transform duration-300 group-hover:scale-105 border border-[#C94726]/20">
-              <svg viewBox="0 0 100 100" className="w-full h-full">
-                <defs>
-                  <radialGradient id="navMarsGrad" cx="35%" cy="30%" r="70%">
-                    <stop offset="0%" stopColor="#F49575" />
-                    <stop offset="40%" stopColor="#C94726" />
-                    <stop offset="80%" stopColor="#7E240D" />
-                    <stop offset="100%" stopColor="#3B0E03" />
-                  </radialGradient>
-                </defs>
-                <circle cx="50" cy="50" r="49" fill="url(#navMarsGrad)" />
-                <ellipse cx="60" cy="38" rx="8" ry="6" fill="#581708" opacity="0.65" />
-                <ellipse cx="36" cy="64" rx="11" ry="8" fill="#4B1306" opacity="0.6" />
-                <ellipse cx="45" cy="28" rx="5" ry="4" fill="#6C1E0A" opacity="0.5" />
-              </svg>
+            {/* User Provided ANGARAK Logo */}
+            <div className="relative w-[38px] h-[38px] rounded-full overflow-hidden flex-shrink-0 transition-transform duration-300 group-hover:scale-105 flex items-center justify-center">
+              <img 
+                src="/images/angarak-logo.png" 
+                alt="ANGARAK Logo" 
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  // Fallback if image path fails
+                  (e.target as HTMLElement).style.display = 'none';
+                }}
+              />
             </div>
 
-            {/* Wordmark */}
-            <div className="flex items-baseline gap-1.5 select-none">
-              <span className="font-display font-extrabold text-[24px] tracking-tight text-[#111111] leading-none">
+            {/* Wordmark in SF Pro Display Bold */}
+            <div className="flex items-baseline gap-1.5 select-none font-bold">
+              <span className="font-['SF_Pro_Display'] font-bold text-[22px] tracking-tight text-[#111111] leading-none">
                 ANGARAK
               </span>
-              <span className="font-sans font-medium text-[15px] text-[#666666] leading-none">
+              <span className="font-['SF_Pro_Display'] font-bold text-[14.5px] text-[#666666] leading-none">
                 (अंगारक)
               </span>
             </div>
           </Link>
 
           {/* Center: Desktop Navigation Links */}
-          <nav className="hidden xl:flex items-center gap-2 2xl:gap-3" aria-label="Main Navigation">
+          <nav className="hidden xl:flex items-center gap-1.5 2xl:gap-2" aria-label="Main Navigation">
             {navLinks.map((link) => {
               const isActive = location.pathname === link.path;
               return (
                 <Link
                   key={link.path}
                   to={link.path}
-                  className={`text-[13.5px] 2xl:text-[14.5px] font-medium transition-all duration-200 px-3.5 py-1.5 rounded-full focus:outline-none ${
+                  className={`text-[13px] 2xl:text-[14px] transition-all duration-200 px-3.5 py-1.5 rounded-full whitespace-nowrap focus:outline-none ${
                     isActive 
-                      ? 'bg-[#FCE9E1] text-[#C94726] font-semibold' 
-                      : 'text-[#111111] hover:text-[#C94726] hover:bg-[#FAFAFA]'
+                      ? 'bg-[#FCE9E2] text-[#C94725] font-semibold' 
+                      : 'text-[#222222] hover:text-[#C94725] hover:bg-[#FAFAFA] font-medium'
                   }`}
                 >
                   {link.label}
@@ -124,27 +120,27 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectDestination }) => {
           </nav>
 
           {/* Right: Search, Notifications, Mission Control CTA */}
-          <div className="hidden sm:flex items-center gap-3">
-            {/* Search Trigger */}
+          <div className="hidden sm:flex items-center gap-3 flex-shrink-0">
+            {/* Search Trigger (42x42 circular) */}
             <button
               onClick={() => setSearchOpen(true)}
-              className="w-9 h-9 rounded-full bg-[#FAFAFA] hover:bg-[#F0F0F0] text-[#444444] hover:text-[#111111] border border-[#EAEAEA] flex items-center justify-center transition-colors"
+              className="w-[42px] h-[42px] rounded-full bg-[#FAFAFA] hover:bg-[#F0F0F0] text-[#444444] hover:text-[#111111] border border-[#EAEAEA] flex items-center justify-center transition-colors"
               title="Search Mars Destinations (Ctrl+K)"
               aria-label="Search Mars Destinations"
             >
               <Search className="w-4 h-4" />
             </button>
 
-            {/* Notification Trigger */}
+            {/* Notification Trigger (42x42 circular) */}
             <div className="relative">
               <button
                 onClick={() => setNotificationsOpen(!notificationsOpen)}
-                className="relative w-9 h-9 rounded-full bg-[#FAFAFA] hover:bg-[#F0F0F0] text-[#444444] hover:text-[#111111] border border-[#EAEAEA] flex items-center justify-center transition-colors"
+                className="relative w-[42px] h-[42px] rounded-full bg-[#FAFAFA] hover:bg-[#F0F0F0] text-[#444444] hover:text-[#111111] border border-[#EAEAEA] flex items-center justify-center transition-colors"
                 title="System Notifications"
                 aria-label="System Notifications"
               >
                 <Bell className="w-4 h-4" />
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#C94726]" />
+                <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#C94725]" />
               </button>
 
               {/* Notification Popover */}
@@ -175,10 +171,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onSelectDestination }) => {
               )}
             </div>
 
-            {/* Enter Mission Control */}
+            {/* Enter Mission Control (215px wide, 48px high) */}
             <Link
               to="/mission"
-              className="group relative inline-flex items-center justify-center gap-2 bg-[#C94726] hover:bg-[#B53C1D] text-white text-[13.5px] font-semibold px-5 py-2.5 rounded-[13px] shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-[#C94726] focus:ring-offset-2"
+              className="w-[215px] h-[48px] bg-[#C94726] hover:bg-[#B53C1D] text-white text-[13.5px] font-semibold rounded-[14px] flex items-center justify-center gap-2 shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-[#C94726] focus:ring-offset-2"
             >
               <span>Enter Mission Control</span>
               <span className="transition-transform duration-200 group-hover:translate-x-1">→</span>

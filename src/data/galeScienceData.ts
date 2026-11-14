@@ -29,11 +29,30 @@ export interface TraverseWaypoint {
   sol: number;
   site: number;
   drive: number;
+  name: string;
   lat: number;
   lon: number;
   elevation: number;
   distanceKm: number;
   localCoords: { x: number; y: number; z: number };
+  slopeDeg: number;
+  image: string;
+  instruments: string[];
+  keyObservation: string;
+  pdsUrl: string;
+}
+
+export interface MissionPhase {
+  id: string;
+  solRange: string;
+  startSol: number;
+  endSol: number;
+  title: string;
+  description: string;
+  keyTarget: string;
+  distanceKm: number;
+  elevationM: number;
+  status: 'completed' | 'active' | 'upcoming';
 }
 
 // 1. Authentic Curiosity Mission Targets in Gale Crater
@@ -258,19 +277,186 @@ export const SCIENCE_TARGETS: ScienceTarget[] = [
 
 // 2. Curiosity Rover Historical Traverse Waypoints (Bradbury Landing -> Mount Sharp)
 export const CURIOSITY_TRAVERSE: TraverseWaypoint[] = [
-  { sol: 0, site: 0, drive: 0, lat: -4.5895, lon: 137.4417, elevation: -4501, distanceKm: 0.0, localCoords: { x: -2.1, y: -0.06, z: -1.7 } },
-  { sol: 53, site: 5, drive: 22, lat: -4.5912, lon: 137.4428, elevation: -4462, distanceKm: 0.45, localCoords: { x: -1.8, y: -0.05, z: -1.4 } },
-  { sol: 182, site: 12, drive: 45, lat: -4.5882, lon: 137.4442, elevation: -4521, distanceKm: 0.98, localCoords: { x: -1.65, y: -0.07, z: -1.25 } },
-  { sol: 279, site: 16, drive: 68, lat: -4.5875, lon: 137.4451, elevation: -4517, distanceKm: 1.42, localCoords: { x: -1.35, y: -0.06, z: -0.95 } },
-  { sol: 540, site: 28, drive: 120, lat: -4.6320, lon: 137.4120, elevation: -4480, distanceKm: 4.85, localCoords: { x: -1.1, y: -0.03, z: -0.75 } },
-  { sol: 753, site: 36, drive: 175, lat: -4.6710, lon: 137.3820, elevation: -4452, distanceKm: 7.62, localCoords: { x: -0.9, y: -0.01, z: -0.6 } },
-  { sol: 908, site: 42, drive: 215, lat: -4.6890, lon: 137.3710, elevation: -4420, distanceKm: 9.35, localCoords: { x: -0.55, y: 0.03, z: -0.25 } },
-  { sol: 1060, site: 48, drive: 260, lat: -4.7010, lon: 137.3620, elevation: -4392, distanceKm: 10.95, localCoords: { x: -0.35, y: 0.05, z: -0.05 } },
-  { sol: 1448, site: 56, drive: 340, lat: -4.7120, lon: 137.3710, elevation: -4352, distanceKm: 13.80, localCoords: { x: -0.15, y: 0.08, z: 0.15 } },
-  { sol: 1809, site: 67, drive: 425, lat: -4.7320, lon: 137.3850, elevation: -4205, distanceKm: 17.25, localCoords: { x: 0.25, y: 0.12, z: 0.4 } },
-  { sol: 2300, site: 78, drive: 560, lat: -4.7540, lon: 137.3980, elevation: -4248, distanceKm: 21.60, localCoords: { x: 0.55, y: 0.11, z: 0.7 } },
-  { sol: 3200, site: 92, drive: 740, lat: -4.7720, lon: 137.4090, elevation: -4110, distanceKm: 26.80, localCoords: { x: 0.85, y: 0.15, z: 0.98 } },
-  { sol: 4534, site: 115, drive: 980, lat: -4.7920, lon: 137.4210, elevation: -3982, distanceKm: 32.40, localCoords: { x: 1.1, y: 0.18, z: 1.25 } },
+  { 
+    sol: 0, site: 0, drive: 0, name: 'Bradbury Landing', 
+    lat: -4.5895, lon: 137.4417, elevation: -4501, distanceKm: 0.0, 
+    localCoords: { x: -2.1, y: -0.06, z: -1.7 }, slopeDeg: 2.1,
+    image: '/images/gale-crater-aerial.png', instruments: ['Hazcam', 'Navcam', 'Mastcam', 'REMS'],
+    keyObservation: 'Touchdown of the Mars Science Laboratory via Sky Crane system inside Gale Crater floor plain.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?sol=0'
+  },
+  { 
+    sol: 53, site: 5, drive: 22, name: 'Rocknest Sand Ripple', 
+    lat: -4.5912, lon: 137.4428, elevation: -4462, distanceKm: 0.45, 
+    localCoords: { x: -1.8, y: -0.05, z: -1.4 }, slopeDeg: 3.4,
+    image: '/images/gale-crater-aerial.png', instruments: ['Mastcam', 'ChemCam', 'APXS', 'SAM', 'CheMin'],
+    keyObservation: 'First scoop sample of Martian windblown sand; revealed basaltic minerals with ~1.5–3 wt% amorphous bound H2O.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?target=rocknest'
+  },
+  { 
+    sol: 182, site: 12, drive: 45, name: 'Yellowknife Bay / John Klein', 
+    lat: -4.5882, lon: 137.4442, elevation: -4521, distanceKm: 0.98, 
+    localCoords: { x: -1.65, y: -0.07, z: -1.25 }, slopeDeg: 4.8,
+    image: '/images/gale-crater-aerial.png', instruments: ['Drill', 'CheMin', 'SAM', 'APXS'],
+    keyObservation: 'First drilled rock powder on Mars; discovered ancient habitable lacustrine mudstone with neutral pH and smectite clays.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?target=john_klein'
+  },
+  { 
+    sol: 279, site: 16, drive: 68, name: 'Cumberland Drill Outcrop', 
+    lat: -4.5875, lon: 137.4451, elevation: -4517, distanceKm: 1.42, 
+    localCoords: { x: -1.35, y: -0.06, z: -0.95 }, slopeDeg: 3.9,
+    image: '/images/gale-crater-aerial.png', instruments: ['Drill', 'SAM', 'CheMin', 'APXS'],
+    keyObservation: 'Second mudstone drill sample; confirmed indigenous Martian organic molecules (chlorobenzene) and noble gas surface exposure age.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?target=cumberland'
+  },
+  { 
+    sol: 540, site: 28, drive: 120, name: 'Dingo Gap Sand Dune', 
+    lat: -4.6320, lon: 137.4120, elevation: -4480, distanceKm: 4.85, 
+    localCoords: { x: -1.1, y: -0.03, z: -0.75 }, slopeDeg: 7.2,
+    image: '/images/gale-crater-aerial.png', instruments: ['Mastcam', 'Navcam', 'Hazcam'],
+    keyObservation: 'Curiosity crossed the 1-meter high Dingo Gap dune to reach smooth clay-bearing plains of Moonlight Valley.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/'
+  },
+  { 
+    sol: 753, site: 36, drive: 175, name: 'Pahrump Hills Basal Strata', 
+    lat: -4.6710, lon: 137.3820, elevation: -4452, distanceKm: 7.62, 
+    localCoords: { x: -0.9, y: -0.01, z: -0.6 }, slopeDeg: 8.5,
+    image: '/images/gale-crater-aerial.png', instruments: ['Mastcam', 'MAHLI', 'CheMin', 'APXS'],
+    keyObservation: 'Basal outcrop of the Murray formation, establishing the lowermost exposed sedimentary strata of Mount Sharp.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?target=pahrump_hills'
+  },
+  { 
+    sol: 908, site: 42, drive: 215, name: 'Telegraph Peak Drill Site', 
+    lat: -4.6890, lon: 137.3710, elevation: -4420, distanceKm: 9.35, 
+    localCoords: { x: -0.55, y: 0.03, z: -0.25 }, slopeDeg: 11.2,
+    image: '/images/gale-crater-aerial.png', instruments: ['Drill', 'CheMin', 'SAM'],
+    keyObservation: 'Upper Murray formation drill; revealed cristobalite and tridymite silica polymorphs indicating ancient silicic volcanism.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?target=telegraph_peak'
+  },
+  { 
+    sol: 1060, site: 48, drive: 260, name: 'Buckskin Silica Target', 
+    lat: -4.7010, lon: 137.3620, elevation: -4392, distanceKm: 10.95, 
+    localCoords: { x: -0.35, y: 0.05, z: -0.05 }, slopeDeg: 9.4,
+    image: '/images/gale-crater-aerial.png', instruments: ['Drill', 'CheMin', 'SAM', 'APXS'],
+    keyObservation: 'High concentrations of tridymite (~14 wt%) in silica-rich mudstone, direct evidence of high-temperature silicic volcanism.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?target=buckskin'
+  },
+  { 
+    sol: 1448, site: 56, drive: 340, name: 'Murray Buttes Relict Mesas', 
+    lat: -4.7120, lon: 137.3710, elevation: -4352, distanceKm: 13.80, 
+    localCoords: { x: -0.15, y: 0.08, z: 0.15 }, slopeDeg: 14.6,
+    image: '/images/gale-crater-aerial.png', instruments: ['Mastcam', 'Navcam', 'ChemCam', 'MAHLI'],
+    keyObservation: 'Towering erosional buttes composed of cross-bedded sandstone representing ancient eolian dunes that migrated across dried lakebeds.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?target=murray_buttes'
+  },
+  { 
+    sol: 1809, site: 67, drive: 425, name: 'Vera Rubin Ridge Hematite', 
+    lat: -4.7320, lon: 137.3850, elevation: -4205, distanceKm: 17.25, 
+    localCoords: { x: 0.25, y: 0.12, z: 0.4 }, slopeDeg: 16.8,
+    image: '/images/gale-crater-aerial.png', instruments: ['Mastcam', 'ChemCam', 'APXS', 'CheMin', 'DAN'],
+    keyObservation: 'Resistant topographic ridge carrying strong crystalline gray hematite spectral signature formed by late-stage warm groundwater fluids.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?target=vera_rubin_ridge'
+  },
+  { 
+    sol: 2300, site: 78, drive: 560, name: 'Glen Torridon Clay Unit', 
+    lat: -4.7540, lon: 137.3980, elevation: -4248, distanceKm: 21.60, 
+    localCoords: { x: 0.55, y: 0.11, z: 0.7 }, slopeDeg: 7.9,
+    image: '/images/gale-crater-aerial.png', instruments: ['Drill', 'CheMin', 'SAM', 'APXS'],
+    keyObservation: 'Highest clay mineral concentrations of the mission (up to 30 wt% smectite clay), confirming prolonged lake sediment deposition.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?target=glen_torridon'
+  },
+  { 
+    sol: 3200, site: 92, drive: 740, name: 'Greenheugh Pediment', 
+    lat: -4.7720, lon: 137.4090, elevation: -4110, distanceKm: 26.80, 
+    localCoords: { x: 0.85, y: 0.15, z: 0.98 }, slopeDeg: 18.2,
+    image: '/images/gale-crater-aerial.png', instruments: ['Mastcam', 'ChemCam', 'DAN'],
+    keyObservation: 'Major regional angular unconformity capping Mount Sharp lacustrine mudstones with eolian sandstone sheetwash deposits.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/'
+  },
+  { 
+    sol: 4534, site: 115, drive: 980, name: 'Boxwork Fracture Network', 
+    lat: -4.7920, lon: 137.4210, elevation: -3982, distanceKm: 32.40, 
+    localCoords: { x: 1.1, y: 0.18, z: 1.25 }, slopeDeg: 12.5,
+    image: '/images/gale-crater-aerial.png', instruments: ['Mastcam', 'ChemCam', 'APXS', 'DAN'],
+    keyObservation: 'Kilometer-scale polygonal boxwork ridge pattern formed by deep subsurface mineralized groundwater fluid flow.',
+    pdsUrl: 'https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?target=boxwork'
+  },
+];
+
+// Mission Timeline Phases for Replay Controls & Timeline
+export const MISSION_TIMELINE_PHASES: MissionPhase[] = [
+  {
+    id: 'phase-1',
+    solRange: 'Sol 0 – 100',
+    startSol: 0,
+    endSol: 100,
+    title: 'Bradbury Landing & Aeolian Plains',
+    description: 'Touchdown, system checkouts, and initial soil scoops at Rocknest sand ripple.',
+    keyTarget: 'Rocknest Scoop',
+    distanceKm: 0.45,
+    elevationM: -4462,
+    status: 'completed',
+  },
+  {
+    id: 'phase-2',
+    solRange: 'Sol 101 – 350',
+    startSol: 101,
+    endSol: 350,
+    title: 'Yellowknife Bay Lacustrine Basin',
+    description: 'First drill powder into Sheepbed mudstone; confirmed ancient neutral freshwater lake.',
+    keyTarget: 'John Klein & Cumberland',
+    distanceKm: 1.42,
+    elevationM: -4521,
+    status: 'completed',
+  },
+  {
+    id: 'phase-3',
+    solRange: 'Sol 351 – 750',
+    startSol: 351,
+    endSol: 750,
+    title: 'Southwest Traverse to Mount Sharp',
+    description: 'Rapid transit across Gale Crater floor sand dunes and Dingo Gap passage.',
+    keyTarget: 'Dingo Gap Dune',
+    distanceKm: 7.62,
+    elevationM: -4480,
+    status: 'completed',
+  },
+  {
+    id: 'phase-4',
+    solRange: 'Sol 751 – 1500',
+    startSol: 751,
+    endSol: 1500,
+    title: 'Pahrump Hills & Murray Buttes',
+    description: 'Exploration of Mount Sharp basal strata and giant cross-bedded eolian sandstone mesas.',
+    keyTarget: 'Murray Buttes Mesas',
+    distanceKm: 13.80,
+    elevationM: -4352,
+    status: 'completed',
+  },
+  {
+    id: 'phase-5',
+    solRange: 'Sol 1501 – 2500',
+    startSol: 1501,
+    endSol: 2500,
+    title: 'Vera Rubin Ridge & Clay Trough',
+    description: 'Investigation of crystalline hematite ridge and dense smectite clays in Glen Torridon.',
+    keyTarget: 'Vera Rubin & Glen Torridon',
+    distanceKm: 21.60,
+    elevationM: -4205,
+    status: 'completed',
+  },
+  {
+    id: 'phase-6',
+    solRange: 'Sol 2501 – 4534+',
+    startSol: 2501,
+    endSol: 4534,
+    title: 'Mount Sharp Boxwork Network',
+    description: 'Ascent into deep subsurface groundwater fracture ridges and sulfate-bearing units.',
+    keyTarget: 'Boxwork Fracture Formation',
+    distanceKm: 32.40,
+    elevationM: -3982,
+    status: 'active',
+  },
 ];
 
 // 3. Planned Route Alternatives Engine Formulation for Mission Planner

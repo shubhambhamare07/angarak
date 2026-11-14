@@ -5,7 +5,9 @@ import { ExplorePage } from './pages/ExplorePage';
 import { TerrainPage } from './pages/TerrainPage';
 import { PlannerPage } from './pages/PlannerPage';
 import { SciencePage } from './pages/SciencePage';
-import { PlaceholderScreen } from './pages/PlaceholderScreen';
+import { RoverReplayPage } from './pages/RoverReplayPage';
+import { MissionPage } from './pages/MissionPage';
+import { DataSourcesPage } from './pages/DataSourcesPage';
 
 export const App: React.FC = () => {
   return (
@@ -26,48 +28,17 @@ export const App: React.FC = () => {
         {/* Screen 05: Science Explorer (Fully Implemented) */}
         <Route path="/science" element={<SciencePage />} />
 
-        {/* Screen 06: Curiosity Rover Replay */}
-        <Route 
-          path="/rover-replay" 
-          element={
-            <PlaceholderScreen 
-              screenNumber="06"
-              title="Curiosity Rover Replay"
-              route="/rover-replay"
-              description="Relive the real journey of NASA's Curiosity rover across Gale Crater. Explore its traverse and key waypoints."
-            />
-          } 
-        />
+        {/* Screen 06: Curiosity Rover Replay (Fully Implemented) */}
+        <Route path="/rover-replay" element={<RoverReplayPage />} />
 
-        {/* Screen 07: Astronaut Mission Mode */}
-        <Route 
-          path="/mission" 
-          element={
-            <PlaceholderScreen 
-              screenNumber="07"
-              title="Astronaut Mission Mode"
-              route="/mission"
-              description="Experience a crewed Marswalk on the planned route with real-time telemetry, 3D astronaut avatar, and HUD instrumentation."
-            />
-          } 
-        />
+        {/* Screen 07: Astronaut Mission Mode (Fully Implemented) */}
+        <Route path="/mission" element={<MissionPage />} />
 
-        {/* Screen 08: Data & Sources */}
-        <Route 
-          path="/data" 
-          element={
-            <PlaceholderScreen 
-              screenNumber="08"
-              title="NASA Data & Sources"
-              route="/data"
-              description="Explore, verify and access authentic NASA datasets, products and mission records used in ANGARAK."
-            />
-          } 
-        />
+        {/* Screen 08: NASA Data & Sources (Fully Implemented) */}
+        <Route path="/data" element={<DataSourcesPage />} />
       </Routes>
     </Router>
   );
 };
 
 export default App;
-

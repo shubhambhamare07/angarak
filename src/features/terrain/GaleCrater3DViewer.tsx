@@ -1,7 +1,22 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Compass, ZoomIn, ZoomOut, RotateCcw, Maximize2, Minimize2, Layers, MapPin, Flag } from 'lucide-react';
+import { 
+  Compass, 
+  ZoomIn, 
+  ZoomOut, 
+  RotateCcw, 
+  Maximize2, 
+  Minimize2, 
+  Layers, 
+  MapPin, 
+  Flag,
+  Mountain,
+  FlaskConical,
+  Eye,
+  Camera,
+  Navigation
+} from 'lucide-react';
 import { ScienceTarget, TraverseWaypoint, PlannedRoute, CURIOSITY_TRAVERSE } from '../../data/galeScienceData';
 
 export interface InspectedPointData {
@@ -31,7 +46,22 @@ interface GaleCrater3DViewerProps {
   // Interactive click inspection
   onInspectPoint?: (data: InspectedPointData) => void;
   // Screen mode
-  mode?: 'terrain' | 'planner' | 'science';
+  mode?: 'terrain' | 'planner' | 'science' | 'replay' | 'mission';
+  // Replay mode props
+  currentWaypoint?: TraverseWaypoint | null;
+  replayProgress?: number; // 0.0 to 1.0
+  isPlaying?: boolean;
+  onSelectWaypoint?: (waypoint: TraverseWaypoint) => void;
+  showWaypoints?: boolean;
+  showObservations?: boolean;
+  // Mission mode props
+  missionRoute?: PlannedRoute | null;
+  missionProgress?: number; // 0.0 to 1.0
+  viewMode?: 'third-person' | 'first-person' | 'follow-route';
+  isMissionPlaying?: boolean;
+  showRouteOverlay?: boolean;
+  showEvidenceOverlay?: boolean;
+  onTargetClick?: (targetName: string) => void;
   className?: string;
 }
 
@@ -48,6 +78,19 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   destPoint = null,
   onInspectPoint,
   mode = 'terrain',
+  currentWaypoint = null,
+  replayProgress = 0.635,
+  isPlaying = false,
+  onSelectWaypoint,
+  showWaypoints = true,
+  showObservations = true,
+  missionRoute = null,
+  missionProgress = 0.53,
+  viewMode = 'third-person',
+  isMissionPlaying = false,
+  showRouteOverlay = true,
+  showEvidenceOverlay = true,
+  onTargetClick,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -60,6 +103,19 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
     [id: string]: { x: number; y: number; visible: boolean };
   }>({});
 
+  // Replay Callouts screen positions state
+  const [replayBadgePositions, setReplayBadgePositions] = useState<{
+    rocknest: { x: number; y: number; visible: boolean };
+    rover: { x: number; y: number; visible: boolean };
+    pahrump: { x: number; y: number; visible: boolean };
+    mountSharp: { x: number; y: number; visible: boolean };
+  }>({
+    rocknest: { x: 0, y: 0, visible: false },
+    rover: { x: 0, y: 0, visible: false },
+    pahrump: { x: 0, y: 0, visible: false },
+    mountSharp: { x: 0, y: 0, visible: false },
+  });
+
   // Three.js internal refs
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -69,15 +125,30 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   const originalMaterialRef = useRef<THREE.MeshStandardMaterial | null>(null);
   const routesGroupRef = useRef<THREE.Group | null>(null);
   const traverseLineRef = useRef<THREE.Line | null>(null);
+  const roverGroupRef = useRef<THREE.Group | null>(null);
+  const astronautGroupRef = useRef<THREE.Group | null>(null);
 
   // Camera navigation & orbit state
   const isDraggingRef = useRef(false);
   const prevMousePosRef = useRef({ x: 0, y: 0 });
-  const cameraRotationRef = useRef({ azimuth: THREE.MathUtils.degToRad(35), elevation: THREE.MathUtils.degToRad(42) });
-  const cameraDistanceRef = useRef(6.2);
-  const targetLookAtRef = useRef(new THREE.Vector3(0, 0.2, 0));
+  const cameraRotationRef = useRef({ 
+    azimuth: mode === 'mission' ? THREE.MathUtils.degToRad(32) : mode === 'replay' ? THREE.MathUtils.degToRad(36) : THREE.MathUtils.degToRad(35), 
+    elevation: mode === 'mission' ? THREE.MathUtils.degToRad(26) : mode === 'replay' ? THREE.MathUtils.degToRad(34) : THREE.MathUtils.degToRad(42) 
+  });
+  const cameraDistanceRef = useRef(mode === 'mission' ? 2.4 : mode === 'replay' ? 4.9 : 6.2);
+  const targetLookAtRef = useRef(
+    mode === 'mission' 
+      ? new THREE.Vector3(0.4, 0.1, 0.5) 
+      : mode === 'replay' 
+      ? new THREE.Vector3(0.1, 0.15, 0.1) 
+      : new THREE.Vector3(0, 0.2, 0)
+  );
 
-  // Initialize Three.js scene and load `assets/mars/gale_crater_mars.glb`
+  // Current interpolated rover / astronaut 3D positions
+  const currentRoverPosRef = useRef<THREE.Vector3>(new THREE.Vector3(-0.9, -0.01, -0.6));
+  const currentAstronautPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0.48, 0.12, 0.68));
+
+  // Initialize Three.js scene
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -113,35 +184,42 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
     const routesGroup = new THREE.Group();
     terrainGroup.add(routesGroup);
     routesGroupRef.current = routesGroup;
-    setSceneReady(true);
+
+    // Group for 3D Rover
+    const roverGroup = new THREE.Group();
+    terrainGroup.add(roverGroup);
+    roverGroupRef.current = roverGroup;
+
+    // Group for 3D Astronaut
+    const astronautGroup = new THREE.Group();
+    terrainGroup.add(astronautGroup);
+    astronautGroupRef.current = astronautGroup;
 
     // Lighting (Warm directional Martian sunlight)
-    const ambientLight = new THREE.AmbientLight(0xFFFFFF, 1.3);
+    const ambientLight = new THREE.AmbientLight(0xFFFFFF, 1.4);
     scene.add(ambientLight);
 
-    const sunLight = new THREE.DirectionalLight(0xFFF7EC, 2.4);
+    const sunLight = new THREE.DirectionalLight(0xFFF7EC, 2.5);
     sunLight.position.set(-8, 12, 10);
     scene.add(sunLight);
 
-    const rimLight = new THREE.DirectionalLight(0xF8D8CB, 0.7);
+    const rimLight = new THREE.DirectionalLight(0xF8D8CB, 0.75);
     rimLight.position.set(10, 4, -8);
     scene.add(rimLight);
 
-    // Load authentic Gale Crater 3D model (`public/models/gale_crater_mars.glb`)
     const gltfLoader = new GLTFLoader();
+
+    // 1. Load authentic Gale Crater 3D model
     gltfLoader.load(
       '/models/gale_crater_mars.glb',
       (gltf) => {
         const loadedModel = gltf.scene;
-
-        // Traverse mesh and compute bounding box
         const box = new THREE.Box3().setFromObject(loadedModel);
         const size = new THREE.Vector3();
         box.getSize(size);
         const center = new THREE.Vector3();
         box.getCenter(center);
 
-        // Target terrain width ~ 5.2 units in Three.js space
         const maxHoriz = Math.max(size.x, size.z) || 600;
         const scale = 5.2 / maxHoriz;
         loadedModel.scale.set(scale, scale, scale);
@@ -165,20 +243,54 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         });
 
         terrainGroup.add(loadedModel);
+        setSceneReady(true);
       },
       undefined,
-      (err) => {
-        console.error('Error loading Gale Crater 3D model:', err);
-      }
+      (err) => console.error('Error loading Gale Crater 3D model:', err)
     );
 
-    // Build Curiosity Traverse 3D line
+    // 2. Load authentic Curiosity Rover 3D model (for Replay mode)
+    gltfLoader.load(
+      '/models/curiosity-rover.glb',
+      (gltf) => {
+        const rover = gltf.scene;
+        const box = new THREE.Box3().setFromObject(rover);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const roverScale = 0.16 / maxDim;
+        rover.scale.set(roverScale, roverScale, roverScale);
+        rover.rotation.y = Math.PI / 4;
+        roverGroup.add(rover);
+      },
+      undefined,
+      (err) => console.error('Error loading Curiosity Rover model:', err)
+    );
+
+    // 3. Load authentic Astronaut 3D model (for Mission mode)
+    gltfLoader.load(
+      '/models/astronaut.glb',
+      (gltf) => {
+        const astro = gltf.scene;
+        const box = new THREE.Box3().setFromObject(astro);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const astroScale = 0.15 / maxDim;
+        astro.scale.set(astroScale, astroScale, astroScale);
+        astronautGroup.add(astro);
+      },
+      undefined,
+      (err) => console.error('Error loading Astronaut model:', err)
+    );
+
+    // 4. Build Curiosity Traverse 3D line
     const traverseGeo = new THREE.BufferGeometry();
     const traversePoints = CURIOSITY_TRAVERSE.map((w) => new THREE.Vector3(w.localCoords.x, w.localCoords.y + 0.03, w.localCoords.z));
     traverseGeo.setFromPoints(traversePoints);
     const traverseMat = new THREE.LineBasicMaterial({
       color: 0xFFFFFF,
-      linewidth: 2.5,
+      linewidth: 3.0,
       transparent: true,
       opacity: 0.95,
     });
@@ -191,7 +303,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
 
-      // Update camera position using spherical coordinates
+      // Camera position
       const az = cameraRotationRef.current.azimuth;
       const el = cameraRotationRef.current.elevation;
       const dist = cameraDistanceRef.current;
@@ -204,16 +316,16 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
       );
       camera.lookAt(lookAt);
 
-      // Update compass heading
+      // Compass heading
       const headingDeg = THREE.MathUtils.radToDeg(az) % 360;
       setCompassHeading(Math.round(headingDeg < 0 ? headingDeg + 360 : headingDeg));
 
-      // Project Science Targets onto 2D Screen
-      if (scienceTargets.length > 0) {
-        const newPositions: { [id: string]: { x: number; y: number; visible: boolean } } = {};
-        const halfWidth = width / 2;
-        const halfHeight = height / 2;
+      const halfWidth = width / 2;
+      const halfHeight = height / 2;
 
+      // Project Science Targets onto 2D Screen
+      if (mode === 'science' && scienceTargets.length > 0) {
+        const newPositions: { [id: string]: { x: number; y: number; visible: boolean } } = {};
         scienceTargets.forEach((target) => {
           const worldPos = new THREE.Vector3(
             target.localCoords.x,
@@ -228,8 +340,27 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
             visible: screenVec.z < 1.0,
           };
         });
-
         setScreenTargetPositions(newPositions);
+      }
+
+      // Project Replay Mode Callout Badges onto 2D Screen
+      if (mode === 'replay') {
+        const toScreen = (v: THREE.Vector3) => {
+          const world = v.clone().applyMatrix4(terrainGroup.matrixWorld);
+          const screenVec = world.project(camera);
+          return {
+            x: screenVec.x * halfWidth + halfWidth,
+            y: -(screenVec.y * halfHeight) + halfHeight,
+            visible: screenVec.z < 1.0,
+          };
+        };
+
+        setReplayBadgePositions({
+          rocknest: toScreen(new THREE.Vector3(-1.8, 0.04, -1.4)),
+          rover: toScreen(currentRoverPosRef.current.clone().add(new THREE.Vector3(0, 0.08, 0))),
+          pahrump: toScreen(new THREE.Vector3(-0.9, 0.07, -0.6)),
+          mountSharp: toScreen(new THREE.Vector3(0.0, 0.35, 0.0)),
+        });
       }
 
       renderer.render(scene, camera);
@@ -258,14 +389,104 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
       traverseGeo.dispose();
       traverseMat.dispose();
     };
-  }, [scienceTargets]);
+  }, []);
+
+  // Update Rover visibility and position in Replay mode
+  useEffect(() => {
+    if (!roverGroupRef.current) return;
+    const group = roverGroupRef.current;
+    
+    if (mode !== 'replay') {
+      group.visible = false;
+      return;
+    }
+    group.visible = true;
+
+    const numWaypoints = CURIOSITY_TRAVERSE.length;
+    if (numWaypoints < 2) return;
+
+    const progressIdx = Math.max(0, Math.min(numWaypoints - 1, replayProgress * (numWaypoints - 1)));
+    const i = Math.floor(progressIdx);
+    const nextI = Math.min(numWaypoints - 1, i + 1);
+    const alpha = progressIdx - i;
+
+    const p1 = CURIOSITY_TRAVERSE[i].localCoords;
+    const p2 = CURIOSITY_TRAVERSE[nextI].localCoords;
+
+    const rx = p1.x * (1 - alpha) + p2.x * alpha;
+    const ry = (p1.y * (1 - alpha) + p2.y * alpha) + 0.04;
+    const rz = p1.z * (1 - alpha) + p2.z * alpha;
+
+    group.position.set(rx, ry, rz);
+    currentRoverPosRef.current.set(rx, ry, rz);
+
+    const dx = p2.x - p1.x;
+    const dz = p2.z - p1.z;
+    if (Math.abs(dx) > 0.001 || Math.abs(dz) > 0.001) {
+      group.rotation.y = Math.atan2(dx, dz);
+    }
+  }, [mode, replayProgress]);
+
+  // Update Astronaut visibility, walking, and camera in Mission mode
+  useEffect(() => {
+    if (!astronautGroupRef.current) return;
+    const group = astronautGroupRef.current;
+
+    if (mode !== 'mission') {
+      group.visible = false;
+      return;
+    }
+    group.visible = true;
+
+    const points = missionRoute?.points;
+    if (!points || points.length < 2) return;
+
+    const numPoints = points.length;
+    const progressIdx = Math.max(0, Math.min(numPoints - 1, missionProgress * (numPoints - 1)));
+    const i = Math.floor(progressIdx);
+    const nextI = Math.min(numPoints - 1, i + 1);
+    const alpha = progressIdx - i;
+
+    const p1 = points[i];
+    const p2 = points[nextI];
+
+    const ax = p1.x * (1 - alpha) + p2.x * alpha;
+    const bob = isMissionPlaying ? Math.sin(Date.now() * 0.008) * 0.005 : 0;
+    const ay = (p1.y * (1 - alpha) + p2.y * alpha) + 0.045 + bob;
+    const az = p1.z * (1 - alpha) + p2.z * alpha;
+
+    group.position.set(ax, ay, az);
+    currentAstronautPosRef.current.set(ax, ay, az);
+
+    const dx = p2.x - p1.x;
+    const dz = p2.z - p1.z;
+    const heading = Math.atan2(dx, dz);
+    group.rotation.y = heading;
+
+    // Adjust camera according to viewMode
+    if (viewMode === 'third-person') {
+      targetLookAtRef.current.set(ax, ay + 0.1, az);
+      cameraDistanceRef.current = 2.4;
+      cameraRotationRef.current.elevation = THREE.MathUtils.degToRad(26);
+      cameraRotationRef.current.azimuth = THREE.MathUtils.degToRad(32);
+    } else if (viewMode === 'first-person') {
+      targetLookAtRef.current.set(ax + Math.sin(heading) * 1.5, ay + 0.06, az + Math.cos(heading) * 1.5);
+      cameraDistanceRef.current = 0.2;
+      cameraRotationRef.current.elevation = THREE.MathUtils.degToRad(5);
+      cameraRotationRef.current.azimuth = heading + Math.PI;
+    } else if (viewMode === 'follow-route') {
+      targetLookAtRef.current.set(ax, ay, az);
+      cameraDistanceRef.current = 4.8;
+      cameraRotationRef.current.elevation = THREE.MathUtils.degToRad(42);
+      cameraRotationRef.current.azimuth = THREE.MathUtils.degToRad(35);
+    }
+  }, [mode, missionRoute, missionProgress, viewMode, isMissionPlaying]);
 
   // Update terrain layers shader/material when activeLayers changes
   useEffect(() => {
     if (!terrainMeshRef.current) return;
     const mesh = terrainMeshRef.current;
 
-    // Check if Slope layer is active -> compute Horn gradient slope color ramp
     if (activeLayers['slope']) {
       const geo = mesh.geometry;
       if (!geo.attributes.color) {
@@ -275,10 +496,8 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
 
         for (let i = 0; i < count; i++) {
           const ny = Math.abs(normals.getY(i));
-          // Slope angle in degrees from vertical
           const slopeDeg = Math.acos(Math.min(1.0, ny)) * (180 / Math.PI);
 
-          // Color ramp: Green (0-5°) -> Yellow (5-15°) -> Orange (15-25°) -> Red (>25°)
           if (slopeDeg < 5.0) {
             colors[i * 3] = 0.2; colors[i * 3 + 1] = 0.83; colors[i * 3 + 2] = 0.6; // #34D399
           } else if (slopeDeg < 10.0) {
@@ -304,37 +523,34 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
       mesh.material = originalMaterialRef.current;
     }
 
-    // Toggle Curiosity Traverse visibility
     if (traverseLineRef.current) {
-      traverseLineRef.current.visible = activeLayers['curiosity-traverse'] !== false;
+      traverseLineRef.current.visible = (mode === 'replay') || (activeLayers['curiosity-traverse'] !== false);
     }
-  }, [activeLayers]);
+  }, [activeLayers, mode]);
 
-  // Update Mission Planner 3D glowing routes
+  // Update Mission Planner / Mission Mode 3D glowing routes
   useEffect(() => {
     if (!routesGroupRef.current) return;
     const group = routesGroupRef.current;
 
-    // Clear previous route lines
     while (group.children.length > 0) {
       const child = group.children[0];
       group.remove(child);
       if ((child as THREE.Line).geometry) (child as THREE.Line).geometry.dispose();
     }
 
-    if (plannedRoutes.length === 0) return;
+    const routesToRender = mode === 'mission' && missionRoute ? [missionRoute] : plannedRoutes;
+    if (routesToRender.length === 0) return;
 
-    plannedRoutes.forEach((route) => {
-      const isSelected = route.id === selectedRouteId;
-      // Lift route slightly above terrain to prevent z-fighting
+    routesToRender.forEach((route) => {
+      const isSelected = mode === 'mission' || route.id === selectedRouteId;
       const points = route.points.map((p) => new THREE.Vector3(p.x, p.y + (isSelected ? 0.08 : 0.05), p.z));
       const curve = new THREE.CatmullRomCurve3(points);
       const tubeGeo = new THREE.TubeGeometry(curve, 80, isSelected ? 0.042 : 0.026, 8, false);
 
-      // Core tube line
       const coreMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(route.color),
-        emissive: new THREE.Color(route.color),
+        color: new THREE.Color(route.color || '#E44E20'),
+        emissive: new THREE.Color(route.color || '#E44E20'),
         emissiveIntensity: isSelected ? 2.5 : 1.2,
         roughness: 0.1,
         transparent: true,
@@ -344,11 +560,10 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
       tubeMesh.renderOrder = isSelected ? 10 : 5;
       group.add(tubeMesh);
 
-      // Outer soft glowing aura for selected route
       if (isSelected) {
         const glowGeo = new THREE.TubeGeometry(curve, 80, 0.08, 8, false);
         const glowMat = new THREE.MeshBasicMaterial({
-          color: new THREE.Color(route.color),
+          color: new THREE.Color(route.color || '#E44E20'),
           transparent: true,
           opacity: 0.45,
           side: THREE.BackSide,
@@ -358,7 +573,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         group.add(glowMesh);
       }
     });
-  }, [plannedRoutes, selectedRouteId, sceneReady]);
+  }, [plannedRoutes, selectedRouteId, missionRoute, mode, sceneReady]);
 
   // Mouse drag for 3D Camera Orbit & Click-to-Inspect
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -373,7 +588,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
 
     cameraRotationRef.current.azimuth -= dx * 0.006;
     cameraRotationRef.current.elevation = Math.max(
-      THREE.MathUtils.degToRad(12),
+      THREE.MathUtils.degToRad(10),
       Math.min(THREE.MathUtils.degToRad(80), cameraRotationRef.current.elevation + dy * 0.006)
     );
 
@@ -383,7 +598,6 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   const handleMouseUp = (e: React.MouseEvent) => {
     isDraggingRef.current = false;
 
-    // Raycast on click for Point Analysis
     if (containerRef.current && cameraRef.current && terrainMeshRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
       const mouse = new THREE.Vector2(
@@ -399,8 +613,6 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         const hit = intersects[0];
         const p = hit.point;
 
-        // Map local 3D hit point to authentic Gale Crater coordinates
-        // Bounds: Lat -4.55° to -4.85°, Lon 137.35° to 137.48°
         const lat = Number((-4.70 + p.z * 0.08).toFixed(4));
         const lon = Number((137.40 + p.x * 0.08).toFixed(4));
         const elevation = Math.round(-4450 + p.y * 850);
@@ -422,13 +634,23 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
-    cameraDistanceRef.current = Math.max(2.8, Math.min(10.5, cameraDistanceRef.current + e.deltaY * 0.004));
+    cameraDistanceRef.current = Math.max(1.2, Math.min(10.5, cameraDistanceRef.current + e.deltaY * 0.004));
   };
 
   const handleResetView = () => {
-    cameraRotationRef.current = { azimuth: THREE.MathUtils.degToRad(35), elevation: THREE.MathUtils.degToRad(42) };
-    cameraDistanceRef.current = 6.2;
-    targetLookAtRef.current.set(0, 0.2, 0);
+    if (mode === 'mission') {
+      cameraRotationRef.current = { azimuth: THREE.MathUtils.degToRad(32), elevation: THREE.MathUtils.degToRad(26) };
+      cameraDistanceRef.current = 2.4;
+      targetLookAtRef.current.set(0.4, 0.1, 0.5);
+    } else if (mode === 'replay') {
+      cameraRotationRef.current = { azimuth: THREE.MathUtils.degToRad(36), elevation: THREE.MathUtils.degToRad(34) };
+      cameraDistanceRef.current = 4.9;
+      targetLookAtRef.current.set(0.1, 0.15, 0.1);
+    } else {
+      cameraRotationRef.current = { azimuth: THREE.MathUtils.degToRad(35), elevation: THREE.MathUtils.degToRad(42) };
+      cameraDistanceRef.current = 6.2;
+      targetLookAtRef.current.set(0, 0.2, 0);
+    }
   };
 
   const handleToggleFullscreen = () => {
@@ -466,18 +688,92 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         </span>
       </div>
 
-      {/* 2. Mount Sharp Elevation Label */}
-      <div className="absolute top-4 left-32 z-30 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#EAEAEA] shadow-2xs pointer-events-auto">
-        <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-[#C94726]" />
-          <span className="text-[12px] font-bold text-[#111111]">Mount Sharp</span>
-          <span className="text-[10px] font-mono font-medium text-[#737373] bg-[#FAFAFA] px-1.5 py-0.5 rounded border border-[#EAEAEA]">
-            +5,500 m peak
-          </span>
+      {/* 2. Mount Sharp Elevation Label (Shown in non-replay modes) */}
+      {mode !== 'replay' && (
+        <div className="absolute top-4 left-32 z-30 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#EAEAEA] shadow-2xs pointer-events-auto">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#C94726]" />
+            <span className="text-[12px] font-bold text-[#111111]">Mount Sharp</span>
+            <span className="text-[10px] font-mono font-medium text-[#737373] bg-[#FAFAFA] px-1.5 py-0.5 rounded border border-[#EAEAEA]">
+              +5,500 m peak
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* 3. Mission Planner Start & Destination Markers Overlay */}
+      {/* 3. Replay Mode Floating 3D/2D Badges */}
+      {mode === 'replay' && (
+        <>
+          {/* Rocknest Badge */}
+          {replayBadgePositions.rocknest.visible && (
+            <div 
+              className="absolute pointer-events-none z-30 transition-transform duration-100 flex flex-col items-center"
+              style={{ left: `${replayBadgePositions.rocknest.x}px`, top: `${replayBadgePositions.rocknest.y}px`, transform: 'translate(-50%, -100%)' }}
+            >
+              <div className="bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#EAEAEA] shadow-md flex items-center gap-2">
+                <FlaskConical className="w-3.5 h-3.5 text-[#C94726]" />
+                <div className="flex flex-col">
+                  <span className="text-[11px] font-bold text-[#111111] leading-tight">Rocknest</span>
+                  <span className="text-[9px] font-mono text-[#737373]">Sol 53</span>
+                </div>
+              </div>
+              <div className="w-[1px] h-3 bg-[#C94726]" />
+              <div className="w-2 h-2 rounded-full border border-white bg-[#C94726] shadow-xs" />
+            </div>
+          )}
+
+          {/* Active Rover Position Pulsating Marker */}
+          {replayBadgePositions.rover.visible && (
+            <div 
+              className="absolute pointer-events-none z-30 transition-transform duration-100 flex items-center justify-center"
+              style={{ left: `${replayBadgePositions.rover.x}px`, top: `${replayBadgePositions.rover.y}px`, transform: 'translate(-50%, -50%)' }}
+            >
+              <span className="absolute w-9 h-9 rounded-full bg-[#C94726]/30 animate-ping" />
+              <div className="w-7 h-7 rounded-full bg-[#C94726] border-2 border-white shadow-lg flex items-center justify-center text-white">
+                <Navigation className="w-3.5 h-3.5 rotate-45" />
+              </div>
+            </div>
+          )}
+
+          {/* Pahrump Hills Badge */}
+          {replayBadgePositions.pahrump.visible && (
+            <div 
+              className="absolute pointer-events-none z-30 transition-transform duration-100 flex flex-col items-center"
+              style={{ left: `${replayBadgePositions.pahrump.x}px`, top: `${replayBadgePositions.pahrump.y}px`, transform: 'translate(-50%, -100%)' }}
+            >
+              <div className="bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#EAEAEA] shadow-md flex items-center gap-2">
+                <Layers className="w-3.5 h-3.5 text-[#C94726]" />
+                <div className="flex flex-col">
+                  <span className="text-[11px] font-bold text-[#111111] leading-tight">Pahrump Hills</span>
+                  <span className="text-[9px] font-mono text-[#737373]">Sol 2798</span>
+                </div>
+              </div>
+              <div className="w-[1px] h-3 bg-[#C94726]" />
+              <div className="w-2 h-2 rounded-full border border-white bg-[#C94726] shadow-xs" />
+            </div>
+          )}
+
+          {/* Mount Sharp Peak Badge */}
+          {replayBadgePositions.mountSharp.visible && (
+            <div 
+              className="absolute pointer-events-none z-30 transition-transform duration-100 flex flex-col items-center"
+              style={{ left: `${replayBadgePositions.mountSharp.x}px`, top: `${replayBadgePositions.mountSharp.y}px`, transform: 'translate(-50%, -100%)' }}
+            >
+              <div className="bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#EAEAEA] shadow-md flex items-center gap-2">
+                <Mountain className="w-3.5 h-3.5 text-[#C94726]" />
+                <div className="flex flex-col">
+                  <span className="text-[11px] font-bold text-[#111111] leading-tight">Mount Sharp</span>
+                  <span className="text-[9px] font-mono text-[#737373]">~ 5,500 m (rel.)</span>
+                </div>
+              </div>
+              <div className="w-[1px] h-3 bg-[#C94726]" />
+              <div className="w-2 h-2 rounded-full border border-white bg-[#C94726] shadow-xs" />
+            </div>
+          )}
+        </>
+      )}
+
+      {/* 4. Mission Planner Start & Destination Markers Overlay */}
       {mode === 'planner' && startPoint && (
         <div className="absolute top-16 left-4 z-30 flex flex-col gap-2">
           <div className="flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#EAEAEA] shadow-2xs">
@@ -493,7 +789,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         </div>
       )}
 
-      {/* 4. Science Explorer 2D HTML Target Pins Overlay */}
+      {/* 5. Science Explorer 2D Target Pins Overlay */}
       {mode === 'science' && scienceTargets.map((target) => {
         const pos = screenTargetPositions[target.id];
         if (!pos || !pos.visible) return null;
@@ -548,14 +844,66 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         );
       })}
 
-      {/* 5. Vertical Map Controls (Top-Right) */}
+      {/* 6. Mission Mode Floating HUD Overlays */}
+      {mode === 'mission' && (
+        <>
+          {/* Distance Progress HUD (Bottom-Left) */}
+          <div className="absolute bottom-4 left-4 z-30 pointer-events-auto bg-black/75 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/15 text-white shadow-xl flex flex-col gap-1 w-56">
+            <span className="text-[10px] text-white/70 uppercase tracking-wider font-bold font-mono">Distance</span>
+            <div className="flex items-baseline justify-between">
+              <span className="text-[14px] font-extrabold font-mono text-white">
+                {(missionProgress * 12.9).toFixed(1)} km <span className="text-white/60 text-[11px] font-normal">/ 12.9 km</span>
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-white/20 rounded-full overflow-hidden mt-1">
+              <div 
+                className="h-full bg-[#E44E20] rounded-full transition-all duration-300 shadow-sm" 
+                style={{ width: `${Math.round(missionProgress * 100)}%` }} 
+              />
+            </div>
+          </div>
+
+          {/* Mini-Map Inset HUD (Bottom-Right) - Strictly absolute positioned */}
+          <div className="absolute bottom-4 right-4 z-30 pointer-events-auto w-40 h-24 rounded-2xl overflow-hidden border border-white/25 shadow-2xl bg-black/60 backdrop-blur-md">
+            <img 
+              src="/images/gale-crater-aerial.png" 
+              alt="Gale Crater Map Inset" 
+              className="w-full h-full object-cover opacity-80" 
+            />
+            {/* Simulated route line in mini-map */}
+            <svg className="absolute inset-0 w-full h-full pointer-events-none">
+              <path 
+                d="M 24 72 Q 70 48 130 24" 
+                fill="none" 
+                stroke="#FFFFFF" 
+                strokeWidth="2.5" 
+                strokeDasharray="3 3" 
+              />
+              {/* Dynamic current position dot */}
+              <circle 
+                cx={24 + (130 - 24) * missionProgress} 
+                cy={72 + (24 - 72) * missionProgress} 
+                r="4.5" 
+                fill="#E44E20" 
+                stroke="#FFFFFF" 
+                strokeWidth="2" 
+              />
+            </svg>
+            <div className="absolute top-1.5 left-2 bg-black/75 px-1.5 py-0.5 rounded text-[8px] font-mono font-bold text-white tracking-wider">
+              RADAR
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* 7. Vertical Map Controls (Top-Right) */}
       <div 
         className="absolute top-4 right-4 z-30 flex flex-col gap-2 pointer-events-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <button
-          onClick={() => { cameraDistanceRef.current = Math.max(2.8, cameraDistanceRef.current - 0.8); }}
-          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-2xs flex items-center justify-center transition-colors"
+          onClick={() => { cameraDistanceRef.current = Math.max(1.2, cameraDistanceRef.current - 0.8); }}
+          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-2xs flex items-center justify-center transition-colors cursor-pointer"
           title="Zoom In"
         >
           <ZoomIn className="w-4 h-4" />
@@ -563,7 +911,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
 
         <button
           onClick={() => { cameraDistanceRef.current = Math.min(10.5, cameraDistanceRef.current + 0.8); }}
-          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-2xs flex items-center justify-center transition-colors"
+          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-2xs flex items-center justify-center transition-colors cursor-pointer"
           title="Zoom Out"
         >
           <ZoomOut className="w-4 h-4" />
@@ -571,7 +919,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
 
         <button
           onClick={handleResetView}
-          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-2xs flex items-center justify-center transition-colors"
+          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-2xs flex items-center justify-center transition-colors cursor-pointer"
           title="Reset Camera View"
         >
           <RotateCcw className="w-3.5 h-3.5" />
@@ -579,28 +927,33 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
 
         <button
           onClick={handleToggleFullscreen}
-          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-2xs flex items-center justify-center transition-colors"
+          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-2xs flex items-center justify-center transition-colors cursor-pointer"
           title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
         >
           {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
         </button>
       </div>
 
-      {/* 6. Dynamic Scale Bar (Bottom-Left) */}
-      <div className="absolute bottom-4 left-4 z-30 pointer-events-auto flex flex-col items-start gap-1 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-[#EAEAEA] shadow-2xs">
-        <div className="flex justify-between w-24 text-[8.5px] font-mono font-medium text-[#666666]">
-          <span>0</span>
-          <span>1.0</span>
-          <span>2.0 km</span>
+      {/* 8. Dynamic Scale Bar (Bottom-Left in non-mission modes) */}
+      {mode !== 'mission' && (
+        <div className="absolute bottom-4 left-4 z-30 pointer-events-auto flex flex-col items-start gap-1 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-[#EAEAEA] shadow-2xs">
+          <div className="flex justify-between w-28 text-[8.5px] font-mono font-medium text-[#666666]">
+            <span>0</span>
+            <span>1.25</span>
+            <span>2.5</span>
+            <span>5.0 km</span>
+          </div>
+          <div className="w-28 h-1 bg-[#EAEAEA] rounded-full overflow-hidden flex">
+            <div className="w-1/4 h-full bg-[#111111]" />
+            <div className="w-1/4 h-full bg-[#C94726]" />
+            <div className="w-1/4 h-full bg-[#111111]" />
+            <div className="w-1/4 h-full bg-[#C94726]" />
+          </div>
         </div>
-        <div className="w-24 h-1 bg-[#EAEAEA] rounded-full overflow-hidden flex">
-          <div className="w-1/2 h-full bg-[#111111]" />
-          <div className="w-1/2 h-full bg-[#C94726]" />
-        </div>
-      </div>
+      )}
 
-      {/* 7. Floating Slope Legend (Bottom-Right) */}
-      {activeLayers['slope'] && (
+      {/* 9. Floating Slope Legend (Bottom-Right in non-mission/replay modes) */}
+      {mode !== 'mission' && mode !== 'replay' && activeLayers['slope'] && (
         <div className="absolute bottom-4 right-4 z-30 pointer-events-auto bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl border border-[#EAEAEA] shadow-2xs flex flex-col gap-1.5 text-[10px]">
           <span className="font-bold text-[#111111] uppercase tracking-wider text-[9px]">Slope (degrees)</span>
           <div className="flex items-center gap-1.5">
@@ -618,7 +971,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         </div>
       )}
 
-      {/* 8. Floating Science Targets Legend (Bottom-Right in Science mode) */}
+      {/* 10. Floating Science Targets Legend (Bottom-Right in Science mode) */}
       {mode === 'science' && (
         <div className="absolute bottom-4 right-4 z-30 pointer-events-auto bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl border border-[#EAEAEA] shadow-2xs flex items-center gap-3 text-[10.5px]">
           <div className="flex items-center gap-1.5">

@@ -10,29 +10,29 @@ async function capture() {
   const page = await browser.newPage();
   await page.setViewport({ width: 1672, height: 941, deviceScaleFactor: 1 });
 
-  // 1. Terrain Intelligence
-  console.log('Navigating to Terrain Intelligence (http://localhost:3000/terrain)...');
-  await page.goto('http://localhost:3000/terrain', { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await new Promise((r) => setTimeout(r, 5000)); // allow 3D Gale Crater to load & render
-  await page.screenshot({ path: 'terrain_intelligence_verified_1672x941.png', fullPage: false });
-  console.log('Saved terrain_intelligence_verified_1672x941.png');
+  // 1. Curiosity Rover Replay
+  console.log('Navigating to Curiosity Rover Replay (http://localhost:3000/rover-replay)...');
+  await page.goto('http://localhost:3000/rover-replay', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await new Promise((r) => setTimeout(r, 6000)); // allow 3D terrain & rover to load
+  await page.screenshot({ path: 'rover_replay_verified_1672x941.png', fullPage: false });
+  console.log('Saved rover_replay_verified_1672x941.png');
 
-  // 2. Mission Planner
-  console.log('Navigating to Mission Planner (http://localhost:3000/planner)...');
-  await page.goto('http://localhost:3000/planner', { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await new Promise((r) => setTimeout(r, 5000)); // allow 3D routes to render
-  await page.screenshot({ path: 'mission_planner_verified_1672x941.png', fullPage: false });
-  console.log('Saved mission_planner_verified_1672x941.png');
+  // 2. Astronaut Mission Mode
+  console.log('Navigating to Astronaut Mission Mode (http://localhost:3000/mission)...');
+  await page.goto('http://localhost:3000/mission', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await new Promise((r) => setTimeout(r, 6000)); // allow 3D terrain & astronaut to load
+  await page.screenshot({ path: 'mission_mode_verified_1672x941.png', fullPage: false });
+  console.log('Saved mission_mode_verified_1672x941.png');
 
-  // 3. Science Explorer
-  console.log('Navigating to Science Explorer (http://localhost:3000/science)...');
-  await page.goto('http://localhost:3000/science', { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await new Promise((r) => setTimeout(r, 5000)); // allow 3D targets to render
-  await page.screenshot({ path: 'science_explorer_verified_1672x941.png', fullPage: false });
-  console.log('Saved science_explorer_verified_1672x941.png');
+  // 3. NASA Data & Sources
+  console.log('Navigating to NASA Data & Sources (http://localhost:3000/data)...');
+  await page.goto('http://localhost:3000/data', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await new Promise((r) => setTimeout(r, 4000));
+  await page.screenshot({ path: 'data_sources_verified_1672x941.png', fullPage: false });
+  console.log('Saved data_sources_verified_1672x941.png');
 
   await browser.close();
-  console.log('All screenshots captured successfully!');
+  console.log('All remaining screenshots captured successfully!');
 }
 
 capture().catch((err) => {
