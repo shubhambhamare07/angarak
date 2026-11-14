@@ -1,0 +1,9 @@
+# ==============================================================================
+# ANGARAK — Foundation & Audit Python Dependencies (Phase 1)
+# ==============================================================================
+# Essential utilities for repository validation, environment auditing, and metadata inspection
+
+requests>=2.31.0
+jsonschema>=4.20.0
+pytest>=8.0.0
+pyyaml>=6.0.1

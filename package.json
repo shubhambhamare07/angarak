@@ -1,0 +1,24 @@
+{
+  "name": "angarak",
+  "version": "0.1.0",
+  "description": "ANGARAK (अंगारक) — Martian Exploration Intelligence & Terrain Evidence System",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "env:check": "python scripts/environment_check/check_env.py",
+    "docs:validate": "python scripts/validation/validate_docs.py",
+    "test:env": "python -m pytest tests/unit/test_environment.py"
+  },
+  "keywords": [
+    "mars",
+    "planetary-science",
+    "cesium",
+    "gale-crater",
+    "curiosity-rover",
+    "nasa-space-apps",
+    "terrain-analysis",
+    "route-planning"
+  ],
+  "author": "ANGARAK Team",
+  "license": "MIT"
+}

@@ -1,0 +1,83 @@
+{
+  "os": "Windows 11 (Architecture: AMD64)",
+  "disk": {
+    "total_gb": 447.2,
+    "used_gb": 229.39,
+    "free_gb": 217.81
+  },
+  "write_permission": true,
+  "tools": {
+    "Python CLI": {
+      "status": "PASS",
+      "details": "Python 3.12.10",
+      "command": "python --version"
+    },
+    "Pip CLI": {
+      "status": "PASS",
+      "details": "pip 25.0.1 from C:\\Users\\Shubham\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\pip (python 3.12)",
+      "command": "pip --version"
+    },
+    "Node.js CLI": {
+      "status": "PASS",
+      "details": "v24.18.0",
+      "command": "node --version"
+    },
+    "NPM CLI": {
+      "status": "PASS",
+      "details": "11.16.0",
+      "command": "npm --version"
+    },
+    "Git CLI": {
+      "status": "PASS",
+      "details": "git version 2.54.0.windows.1",
+      "command": "git --version"
+    },
+    "GDAL CLI (gdalinfo)": {
+      "status": "FAIL",
+      "details": "'gdalinfo' is not recognized as an internal or external command,",
+      "command": "gdalinfo --version"
+    }
+  },
+  "packages": {
+    "GDAL Python Bindings": {
+      "status": "FAIL",
+      "details": "Not installed (No module named 'osgeo')",
+      "module": "osgeo.gdal"
+    },
+    "Rasterio": {
+      "status": "FAIL",
+      "details": "Not installed (No module named 'rasterio')",
+      "module": "rasterio"
+    },
+    "NumPy": {
+      "status": "FAIL",
+      "details": "Not installed (No module named 'numpy')",
+      "module": "numpy"
+    },
+    "SciPy": {
+      "status": "FAIL",
+      "details": "Not installed (No module named 'scipy')",
+      "module": "scipy"
+    },
+    "Shapely": {
+      "status": "FAIL",
+      "details": "Not installed (No module named 'shapely')",
+      "module": "shapely"
+    },
+    "GeoPandas": {
+      "status": "FAIL",
+      "details": "Not installed (No module named 'geopandas')",
+      "module": "geopandas"
+    },
+    "Requests": {
+      "status": "PASS",
+      "details": "2.34.2",
+      "module": "requests"
+    },
+    "Playwright": {
+      "status": "FAIL",
+      "details": "Not installed (No module named 'playwright')",
+      "module": "playwright"
+    }
+  }
+}

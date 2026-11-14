@@ -1,0 +1,17 @@
+# ==============================================================================
+# ANGARAK — Scientific Planetary Processing Dependencies (Phase 2 Target)
+# ==============================================================================
+# Geospatial raster/vector pipeline for Mars DEM processing, evidence raster generation,
+# and Curiosity rover traverse replay sampling.
+#
+# NOTE: In Windows environments, GDAL and Rasterio can be installed via pre-compiled wheels
+# from conda-forge, Christoph Gohlke's archive, or OSGeo4W.
+
+numpy>=1.26.0,<3.0.0
+scipy>=1.12.0
+shapely>=2.0.0
+geopandas>=0.14.0
+rasterio>=1.3.9
+requests>=2.31.0
+tqdm>=4.66.0
+pyproj>=3.6.0
