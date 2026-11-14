@@ -74,3 +74,4 @@ flowchart TD
 ```
 
 The pipeline structures orbital imagery into standard Tile Map Service (TMS) / XYZ pyramids using Mercator or Planetocentric Equirectangular projections, enabling Cesium to stream high-resolution tiles seamlessly as the user zooms into Gale Crater.
+

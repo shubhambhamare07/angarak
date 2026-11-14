@@ -46,3 +46,4 @@ An empirical diagnostic assessment of the local host environment was conducted u
   .\.venv\Scripts\python.exe -m pytest tests/unit/test_environment.py
   ```
   This fully satisfies Windows AppControl requirements without administrative policy modifications.
+

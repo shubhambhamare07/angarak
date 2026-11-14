@@ -52,3 +52,4 @@ flowchart TD
 ```
 
 ANGARAK distinguishes itself from superficial submissions by prioritizing scientific honesty, mathematical rigor, and engineering discipline over flashy, fictitious science fiction tropes.
+

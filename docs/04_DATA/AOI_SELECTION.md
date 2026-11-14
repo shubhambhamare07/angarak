@@ -53,3 +53,4 @@ sequenceDiagram
 5. **Intersect high-resolution coverage**: Verify that the buffered bounding box intersects high-resolution HiRISE DTM and CTX mosaic footprints.
 6. **Constrain dimensions**: Ensure total extent remains approximately within $15 \times 15\text{ km}$ ($0.25^\circ \times 0.25^\circ$) to preserve memory and rendering budgets.
 7. **Record resulting coordinates**: Write exact, verified coordinates into `data/manifests/aoi_extent.json` alongside instrument coverage statistics.
+

@@ -37,3 +37,4 @@ flowchart TD
 | **RSK-09** | **Hackathon Deadline Compression**: Insufficient time to complete all complex features. | 3 | 4 | **12** | Strict 5-phase sequential lifecycle. Core MVP (Phases 1–3) established first; advanced features phased progressively. |
 | **RSK-10** | **Scientific Overclaiming**: Claiming generated routes are "astronaut-safe" or "NASA-approved". | 2 | 5 | **10** | Codified in AGENTS.md Rules 8 & 9. Strict Epistemic Badges (`[ASSUMED]`, `[SIMULATED]`) on all route readouts. |
 | **RSK-11** | **Scope Creep**: Attempting multi-site global Mars coverage or chatbot co-pilots. | 3 | 4 | **12** | Strict architectural scope bounding: Gale Crater Lower Mount Sharp AOI only; no generative chatbot features (AGENTS.md Rule 17). |
+

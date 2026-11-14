@@ -79,3 +79,4 @@ $$\text{Slope Gradient } \theta = \arctan \sqrt{\left(\frac{\partial Z}{\partial
 ### Multi-Baseline Consideration:
 - **Astronaut Stride Baseline ($1\text{–}2\text{ m}$)**: Evaluates local micro-topographic hazards (boulders, ledges, cracks). Derived from Grade 0 (HiRISE) coverage.
 - **Regional Baseline ($10\text{–}20\text{ m}$)**: Evaluates gross geological slopes, steep scarps, and valley walls. Derived across the entire AOI from merged DEM coverage.
+

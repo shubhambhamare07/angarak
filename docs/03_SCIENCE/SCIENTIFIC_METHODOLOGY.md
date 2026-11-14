@@ -59,3 +59,4 @@ Terrain slope is not a static property; it is highly dependent on the baseline o
 - **Astronaut Gait Baseline ($1\text{–}2\text{ m}$)**: Governs foot placement stability, ankle rolling risk, and localized slip. Evaluated exclusively within HiRISE stereo DTM footprints.
 - **Rover/Vehicle Baseline ($3\text{–}5\text{ m}$)**: Governs chassis tilt, ground clearance, and wheel pitch. Directly compared against Curiosity rover tilt telemetry.
 - **Regional Topographic Baseline ($20\text{–}50\text{ m}$)**: Governs sustained cardiovascular exertion, slope ascent energy, and valley bypasses. Evaluated across the complete AOI mosaic.
+

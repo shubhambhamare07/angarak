@@ -19,3 +19,4 @@
 - [ ] **Presentation Slide Deck**: Clean 7-slide PDF overview structured for Space Apps judging criteria.
 - [ ] **Space Agency Open Data Citations**: Complete, unambiguous bibliographic citations for NASA, USGS, and ESA datasets.
 - [ ] **Self-Contained Verification**: Working offline/local setup instructions documented in [README.md](file:///c:/Users/Shubham/OneDrive/Desktop/angarak/README.md).
+

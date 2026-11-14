@@ -44,3 +44,4 @@ To maintain rigorous scientific standards, all contributors and autonomous agent
 ## 5. Licensing and Attribution
 
 All code is licensed under the [MIT License](file:///c:/Users/Shubham/OneDrive/Desktop/angarak/LICENSE). All NASA, USGS, ESA, and open data products must be cited in [LICENSING_AND_CREDITS.md](file:///c:/Users/Shubham/OneDrive/Desktop/angarak/docs/06_ASSETS/LICENSING_AND_CREDITS.md).
+

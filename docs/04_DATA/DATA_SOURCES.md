@@ -206,3 +206,4 @@ flowchart LR
 - **Verification Status**: `NOT CHECKED (Optional Candidate)`
 - **Intended Feature**: Contextual surface radiation exposure estimates `[MEASURED]`.
 - **Limitations**: Point measurements along rover track, not an area raster.
+

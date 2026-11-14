@@ -52,3 +52,4 @@ flowchart LR
 
 - **Primary UI Font**: Inter / Roboto (Clean, open-source sans-serif, high legibility at 11–13px).
 - **Telemetry & Numerical Font**: JetBrains Mono / Space Mono (Monospaced alignment for coordinates, elevations, angles, and timers).
+

@@ -54,3 +54,4 @@
   1. Prevents routing humans through high-risk, unverified data voids when well-mapped corridors exist nearby.
   2. Represents the core scientific innovation of ANGARAK for the NASA Space Apps Challenge 2026.
 - **Consequences**: The cost function requires transparent documentation and user-configurable weight presets to avoid presenting arbitrary penalties as physical truths.
+

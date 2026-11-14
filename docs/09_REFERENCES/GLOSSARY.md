@@ -22,3 +22,4 @@
 - **Planetocentric Latitude**: The angle between Mars' equatorial plane and a vector connecting the center of mass to a surface point.
 - **Quantized-Mesh**: An open OGC-compliant 3D terrain format optimized for GPU triangle streaming in CesiumJS.
 - **Terrain Evidence Mask**: ANGARAK's proprietary spatial raster encoding elevation data provenance and spatial uncertainty across four discrete grades.
+

@@ -64,3 +64,4 @@ ANGARAK strictly enforces data transparency. All metrics and displays must refer
 - `[DERIVED]`: Computed terrain products (e.g. digital elevation models, slope rasters).
 - `[ASSUMED]`: Operational constraints (e.g. $1.0\text{ m/s}$ walking speed, $15^\circ$ slope limits).
 - `[SIMULATED]`: Pathfinding solutions ($A^*$ least-cost paths, travel-time contours).
+

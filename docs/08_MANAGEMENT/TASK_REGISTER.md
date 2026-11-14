@@ -30,3 +30,4 @@
 | **T4.02** | 4 | Curiosity Ground-Truth Replay | `HIGH` | T4.01 | `PLANNED` | Rover traverse visualized with interactive Sol scrubbing. | Phase 4 authorization required. |
 | **T5.01** | 5 | Scientific Validation & Benchmarking | `CRITICAL` | T4.02 | `PLANNED` | Coordinate residuals $<10\text{ m}$; optimality mathematically verified. | Phase 5 authorization required. |
 | **T5.02** | 5 | Final Submission Package & Video | `CRITICAL` | T5.01 | `PLANNED` | Video, slides, and submission documentation finalized. | Phase 5 authorization required. |
+

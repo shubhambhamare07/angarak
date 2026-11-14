@@ -15,3 +15,4 @@ tests/
 # Run Python environment and foundation unit tests
 .\.venv\Scripts\python.exe -m pytest tests/unit/test_environment.py
 ```
+

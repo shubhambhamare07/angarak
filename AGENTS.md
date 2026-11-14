@@ -80,3 +80,4 @@ Every agent completing a unit of work must:
 2. Record exact execution commands and raw terminal output.
 3. Update [STATUS.md](file:///c:/Users/Shubham/OneDrive/Desktop/angarak/STATUS.md) with completed tasks, verification evidence, and pending decisions.
 4. Report any blocking issues or external data dependencies immediately to the user.
+

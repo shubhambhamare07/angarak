@@ -39,3 +39,4 @@ flowchart LR
 
 ### Gate 5: Evidence Mask Consistency
 - Every pixel in the processed elevation grid must have a corresponding, non-null value in the Terrain Evidence Mask ($0, 1, 2, 3$).
+

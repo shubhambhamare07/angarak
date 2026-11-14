@@ -44,3 +44,4 @@ flowchart TD
 2. **Terrain Inspector Flyout**: Non-modal persistent inspector displaying live telemetry under the cursor.
 3. **Mission Export Dialog**: Modal providing copyable GeoJSON, coordinate tables, and formatted citations.
 4. **Methodology & Help Dialog**: In-app documentation explaining Epistemic Badges, cost function weights, and dataset limitations.
+

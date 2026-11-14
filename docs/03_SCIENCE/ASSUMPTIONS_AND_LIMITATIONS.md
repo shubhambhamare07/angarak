@@ -39,3 +39,4 @@ flowchart TD
 1. **Not a Certification of Astronaut Safety**: ANGARAK is an academic and hackathon planning simulation. Generated routes must never be construed as real-world flight-certified EVA paths.
 2. **Absence of Real-Time Micro-Hazards**: Orbital sensors cannot detect overhangs, crevasse fractures beneath dust mantles, or loose rock scree under foot. Visual ground inspection by the astronaut remains the ultimate safety gate.
 3. **Curiosity Ground-Truth Scope**: Curiosity's traverse serves as an algorithmic benchmark for slope and path geometry. Because Curiosity is a 6-wheeled, 900 kg robotic rover with rocker-bogie suspension and a maximum drive speed of $0.04\text{ m/s}$, its mobility constraints differ fundamentally from a bipedal human explorer.
+

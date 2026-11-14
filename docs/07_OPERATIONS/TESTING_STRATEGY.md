@@ -39,3 +39,4 @@ flowchart TD
   - Playwright browser automation tests verifying Cesium canvas initialization and HUD mode toggling.
 - `tests/fixtures/`:
   - Tiny test rasters ($10 \times 10$ and $50 \times 50$ elevation grids) for deterministic test runs without requiring multi-gigabyte files.
+

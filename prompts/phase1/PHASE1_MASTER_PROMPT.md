@@ -26,3 +26,4 @@ Establish a complete, professional, scientifically disciplined project foundatio
 - All 20 permanent scientific rules in `AGENTS.md`.
 - Automated test suite passes 100%.
 - STATUS.md set to Phase 1 Complete and waiting for user approval.
+

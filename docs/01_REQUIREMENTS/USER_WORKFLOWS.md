@@ -84,3 +84,4 @@ flowchart TD
 2. **Filter by Category**: Filter targets by campaign (Boxwork, Glen Torridon, Clay-Bearing Unit, Vera Rubin Ridge) or instrument (Drill, ChemCam, APXS).
 3. **Inspect Target Metadata**: User clicks a target marker (e.g. "Mojave 2" drill hole) to review authentic PDS findings, rock composition, and sol of investigation.
 4. **Add to Route**: User clicks "Add to EVA Plan". The route planner automatically recalculates the optimal multi-point traverse visiting the target before returning to the ingress site.
+

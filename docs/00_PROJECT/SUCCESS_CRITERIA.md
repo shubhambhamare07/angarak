@@ -54,3 +54,4 @@ flowchart LR
 1. **Zero Data Hallucination**: No invented coordinates, elevations, or product identifiers anywhere in the code or documentation.
 2. **Clear Attribution**: Every raster tile, imagery layer, and 3D mesh credits its authentic originator (NASA, JPL, USGS, UA/HiRISE, ESA).
 3. **Transparent Uncertainty**: The Terrain Evidence Mask visually highlights data gaps and resolution boundaries.
+

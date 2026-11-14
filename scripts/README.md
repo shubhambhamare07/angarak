@@ -7,3 +7,4 @@ scripts/
 ├── validation/            # Documentation & manifest validation scripts
 └── maintenance/           # Workspace hygiene, cache purging, and linting
 ```
+

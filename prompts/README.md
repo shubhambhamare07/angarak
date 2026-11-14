@@ -61,3 +61,4 @@ Explicit instruction to stop completely upon completing the task and wait for hu
 1. **No Premature Authoring**: Do not author or execute prompts for future unauthorized phases.
 2. **One Task at a Time**: Prompts must focus on modular, testable units of work.
 3. **Traceability**: All agent turns must cite the active prompt ID in commit messages and status logs.
+

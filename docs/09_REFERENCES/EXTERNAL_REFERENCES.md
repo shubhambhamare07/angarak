@@ -20,3 +20,4 @@
 5. **Human Marswalk Biomechanics & Hiking Functions**:
    - Tobler, W. (1993). *Three presentations on geographical analysis and modeling: Non-isotropic geographic modeling*. National Center for Geographic Information and Analysis, Technical Report 93-1.
    - NASA (2014). *Human Integration Design Handbook (HIDH)*. NASA/SP-2010-3407/REV1.
+

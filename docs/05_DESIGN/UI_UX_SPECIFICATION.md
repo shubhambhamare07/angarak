@@ -42,3 +42,4 @@ Centers on the rover traverse. Left panel collapses to a temporal Sol timeline s
 
 ### Mode 3: Astronaut HUD Mission Mode
 Fullscreen high-contrast mode removing sidebars. Floating compass heading rose at top, mini elevation ribbon at bottom, and high-visibility evidence warnings.
+

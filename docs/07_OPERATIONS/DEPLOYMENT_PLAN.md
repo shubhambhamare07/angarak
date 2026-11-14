@@ -30,3 +30,4 @@ flowchart LR
    - Zero egress fees via Cloudflare R2, ensuring unlimited public hackathon judges can load Gale Crater terrain without cost spikes.
 3. **Continuous Integration (GitHub Actions)**:
    - Executes automated linting, unit tests, and scientific regression tests on pull requests.
+

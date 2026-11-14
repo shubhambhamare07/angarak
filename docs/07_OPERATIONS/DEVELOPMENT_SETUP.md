@@ -56,3 +56,4 @@ python -m venv .venv
 ## 3. Phase 2 Scientific Dependencies (Future)
 
 For Phase 2 raster processing, GDAL and Rasterio will be installed via pre-compiled Windows wheels or a conda environment. See [ENVIRONMENT_AUDIT.md](file:///c:/Users/Shubham/OneDrive/Desktop/angarak/docs/07_OPERATIONS/ENVIRONMENT_AUDIT.md) for detailed platform-specific recommendations.
+

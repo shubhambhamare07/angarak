@@ -55,3 +55,4 @@ flowchart TD
   4. Compare the planner's route length and slope profile with the rover's driven path:
      - Document where the paths coincide.
      - Document where the paths diverge and explain divergences (e.g. rover detouring to avoid loose sand ripples not resolved by orbital DEM).
+

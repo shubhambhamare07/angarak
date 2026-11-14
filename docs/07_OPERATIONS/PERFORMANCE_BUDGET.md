@@ -28,3 +28,4 @@
 - **Local Terrain Grid Buffer**: $\le 30\text{ MB}$ flat binary transfer to Web Worker.
 - **Per-Tile Terrain Mesh**: $\le 65\text{ KB}$ gzip per quantized-mesh tile.
 - **Per-Tile Orthophoto Imagery**: $\le 85\text{ KB}$ webp/jpeg per TMS tile.
+

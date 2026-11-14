@@ -74,3 +74,4 @@ ANGARAK defines three provisional presets representing different operational EVA
 | **Balanced (Default)**| $1.0$ | $2.0$ | $1.0$ | $1.0$ | Balances distance against moderate slope penalties and avoids unmapped data voids. |
 
 *DISCLAIMER: These presets are stated modelling assumptions and do not represent NASA-validated astronaut survival guarantees.*
+

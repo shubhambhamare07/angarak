@@ -73,3 +73,4 @@ Because official Space Apps Challenge portals periodically update their dynamic 
 - [ ] **Checklist Item 2**: Verify if specific pre-packaged sample landing site datasets (e.g. Jezero Crater vs Gale Crater) are designated as mandatory competition baselines.
 - [ ] **Checklist Item 3**: Confirm if specific API keys or endpoints are provided by challenge sponsors for real-time weather, solar flux, or thermal data.
 - [ ] **Checklist Item 4**: Record any newly announced official challenge resources in this document prior to starting Phase 2.
+

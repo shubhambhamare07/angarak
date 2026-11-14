@@ -52,3 +52,4 @@
 ### NFR-06: Client-Side Architecture
 - **Zero Backend Attack Surface**: The client application must operate as a fully static Single-Page Application (SPA) deployable to edge CDNs (Vercel, Cloudflare Pages), communicating only with authenticated static asset storage (Cloudflare R2 or local directories).
 - **Content Security Policy**: Scripts and Web Workers must adhere to strict Content Security Policy (CSP) guidelines without evaluating dynamic untrusted strings (`eval`).
+

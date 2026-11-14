@@ -65,3 +65,4 @@ $$\mathcal{E}(x, y) = \begin{cases}
 When the route planning engine evaluates adjacent cell candidates, the uncertainty penalty $w_u \cdot \mathcal{U}(v)$ is added directly to the edge cost. 
 - In flat terrain where slope costs are negligible, the algorithm naturally paths through Grade 0 (HiRISE) corridors.
 - If a high-grade detour requires an excessive distance detour, the weighted cost function allows the user to balance detour length against map confidence.
+

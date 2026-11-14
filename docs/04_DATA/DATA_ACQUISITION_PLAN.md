@@ -48,3 +48,4 @@ flowchart TD
 | HiRISE Footprints | University of Arizona | $\sim 5\text{ MB}$ | `data/raw/footprints/` |
 | CTX / Imagery AOI | Murray Lab / USGS | $\sim 400\text{ MB}$ | `data/raw/imagery/` |
 | **Total Phase 2 Budget**| | **$\le 1.2\text{ GB}$** | (Well within 217 GB available disk) |
+

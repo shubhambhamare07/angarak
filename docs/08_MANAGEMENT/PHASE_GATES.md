@@ -63,3 +63,4 @@ flowchart TD
 - [ ] Full provenance audit confirms zero uncredited or hallucinated data.
 - [ ] 60 FPS performance sustained across target test hardware.
 - [ ] Submission video and slide deck finalized for NASA Space Apps Challenge 2026.
+

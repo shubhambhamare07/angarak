@@ -28,3 +28,4 @@ def test_foundation_dependencies():
     assert requests.__version__
     assert jsonschema.__version__
     assert yaml.__version__
+

@@ -157,3 +157,4 @@ ANGARAK is an educational, scientific exploration intelligence prototype develop
 - Generated routes and traversal times are simulated models based on mathematical optimizations and idealized physical assumptions; they do not certify astronaut physical safety.
 - Data products are sourced from NASA, JPL-Caltech, USGS Astrogeology Science Center, ESA, and university research teams.
 - This project is not affiliated with, endorsed by, or certified by NASA or any other government agency.
+

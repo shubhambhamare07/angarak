@@ -25,3 +25,4 @@
 Hovering the cursor over any point on the bottom/right **Elevation Profile SVG chart** dynamically projects a synchronized 3D crosshair onto the corresponding coordinate on the 3D Cesium terrain mesh.
 
 Conversely, scrubbing the cursor along the 3D route polyline updates the active cursor indicator on the 2D profile chart, displaying distance from start, local slope, and evidence grade in real time.
+

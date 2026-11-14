@@ -30,3 +30,4 @@ ANGARAK enforces strict data schemas and SI units across all internal data repre
 2. **Imagery & Raster Tiles**: Web Mercator / Equirectangular TMS directory tree (`.png` / `.webp`).
 3. **Flat Cost Grids**: Raw little-endian binary buffers (`.bin`) accompanied by JSON metadata sidecars defining grid width, height, origin coordinates, and pixel spacing.
 4. **Mission Route Export**: RFC 7946 GeoJSON `FeatureCollection` with embedded elevation, slope, and provenance properties on every coordinate vertex.
+

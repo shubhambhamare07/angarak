@@ -102,3 +102,4 @@ To compute walk-back safety contours (15, 30, 45, 60 minutes), the worker runs a
   Where $v_{\text{nominal}} = 1.0\text{ m/s}$ ($3.6\text{ km/h}$) `[ASSUMED]`.
 - The cumulative time $T(n) = \sum \frac{\Delta d}{v}$ is stored across the grid.
 - Isochrone contour rings are extracted via marching squares (`d3-contour`) and sent to Cesium as GeoJSON polygon primitives.
+

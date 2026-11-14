@@ -16,3 +16,4 @@ data/
 ### Accessing Data in Future Phases:
 - In Phase 2, automated fetch scripts in `pipeline/acquisition/` will stream and verify candidate datasets into `data/raw/`.
 - Pre-processed web assets are served either locally or from edge object storage (Cloudflare R2).
+

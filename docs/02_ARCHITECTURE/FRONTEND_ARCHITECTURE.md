@@ -84,3 +84,4 @@ flowchart TD
 ```
 
 By decoupling state slices, UI interactions in the planning toolbar do not trigger re-renders in the Cesium canvas wrapper or the inspector panel.
+

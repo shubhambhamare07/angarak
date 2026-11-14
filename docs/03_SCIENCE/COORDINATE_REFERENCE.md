@@ -54,3 +54,4 @@ For local high-precision raster processing and grid-based pathfinding, the pipel
 - **False Northing**: $0.0\text{ m}$
 
 This projection minimizes distortion across the $15 \times 15\text{ km}$ AOI to less than $0.05\%$, allowing regular Cartesian grid spacing ($\Delta x, \Delta y$) for $A^*$ graph search.
+

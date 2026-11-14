@@ -14,3 +14,4 @@ pipeline/
 ├── manifests/             # Provenance manifest builders and JSON schema validation
 └── tests/                 # Automated pytest tests for raster math & geodesy
 ```
+

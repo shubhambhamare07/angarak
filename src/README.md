@@ -26,3 +26,4 @@ src/
 ├── styles/                # Tailwind CSS stylesheets & custom animations
 └── config/                # AOI constants, camera presets, default weights
 ```
+

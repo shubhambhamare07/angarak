@@ -71,3 +71,4 @@ The detailed system requirements are organized into functional and non-functiona
 - [FUNCTIONAL_REQUIREMENTS.md](file:///c:/Users/Shubham/OneDrive/Desktop/angarak/docs/01_REQUIREMENTS/FUNCTIONAL_REQUIREMENTS.md): Complete breakdown of features (FR-01 through FR-07).
 - [NON_FUNCTIONAL_REQUIREMENTS.md](file:///c:/Users/Shubham/OneDrive/Desktop/angarak/docs/01_REQUIREMENTS/NON_FUNCTIONAL_REQUIREMENTS.md): Performance, usability, reliability, and precision criteria.
 - [USER_WORKFLOWS.md](file:///c:/Users/Shubham/OneDrive/Desktop/angarak/docs/01_REQUIREMENTS/USER_WORKFLOWS.md): Detailed end-to-end mission planning flows.
+

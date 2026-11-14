@@ -51,3 +51,4 @@ flowchart TD
    Balances shortest distance against elevation gain, hazardous scarp detours, and evidence confidence.
 3. **How reliable is the information supporting that route, and what remains unknown?**  
    Exposes the exact evidence tier of every meter traversed, alerting the crew when a path enters low-confidence or interpolated terrain.
+

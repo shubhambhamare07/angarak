@@ -86,3 +86,4 @@ flowchart TB
 ## 4. Static Deployment & Zero-Backend Architecture
 
 ANGARAK is designed to run entirely as a client-side Single-Page Application (SPA) deployable on Cloudflare Pages or Vercel. Static datasets (terrain tiles, imagery, and cost grids) are hosted on high-speed edge object stores (e.g. Cloudflare R2), eliminating server infrastructure maintenance and ensuring global low-latency access.
+

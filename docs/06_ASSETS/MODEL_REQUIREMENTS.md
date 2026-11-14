@@ -32,3 +32,4 @@ flowchart LR
 ```
 
 All 3D assets will undergo decimation, scale standardization ($1\text{ unit} = 1.0\text{ meter}$), and Draco/KTX2 compression during Phase 3 before inclusion in web distributions.
+

@@ -59,3 +59,4 @@ flowchart TD
 ```
 
 ANGARAK aspires to set the standard for how planetary data is visualized, analyzed, and communicated in aerospace hackathons and academic research: with total transparency, mathematically verifiable algorithms, and uncompromising scientific integrity.
+

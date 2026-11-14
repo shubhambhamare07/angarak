@@ -79,3 +79,4 @@
 
 - **FR-07.1**: The system shall provide an "Astronaut Mission Mode" displaying a high-contrast, uncluttered head-up display format with compass bearing, distance to next waypoint, and current evidence grade.
 - **FR-07.2**: The system shall export the planned mission in GeoJSON and JSON formats embedding full coordinate arrays, elevation profiles, slope statistics, and complete dataset provenance manifests.
+
