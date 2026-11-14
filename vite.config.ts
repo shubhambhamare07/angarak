@@ -12,6 +12,9 @@ export default defineConfig({
   server: {
     port: 3000,
     open: false,
+    watch: {
+      ignored: ['**/assets/**', '**/ui image refernces/**', '**/.git/**'],
+    },
   },
   assetsInclude: ['**/*.glb', '**/*.gltf', '**/*.hdr', '**/*.tif'],
 });
