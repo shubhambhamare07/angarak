@@ -16,10 +16,18 @@ data/external/*
 !data/external/README.md
 !data/external/.gitkeep
 
-# Temporary test screenshots
+# Video demo generation cache
+demo-output/raw_scenes/
+demo-output/audio/
+demo-output/test_frames/
+demo-output/*.wav
+*.wav
+
+# Root level test screenshots
 /*.png
 !public/**
 !assets/**
+!demo-output/**
 data/manifests/*.json
 data/manifests/*.csv
 !data/manifests/README.md

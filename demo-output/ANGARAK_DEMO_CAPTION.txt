@@ -1,0 +1,40 @@
+🚀 ANGARAK (अंगारक) — Martian Exploration Intelligence System
+"Every step on Mars. Mapped. Measured. Mission-ready."
+
+Developed for the NASA Space Apps Challenge 2026
+Track: "Interplanetary Survival Guide: Martian Map"
+
+🌐 Live Web Application: https://angarak.vercel.app
+💻 Open Source Repository: https://github.com/shubhambhamare07/angarak
+
+---
+
+🔴 WHAT IS ANGARAK?
+ANGARAK is an evidence-graded spatial intelligence workstation designed for high-resolution planetary exploration, rover traverse validation, and crewed Marswalk mission planning across Gale Crater (Mount Sharp / Aeolis Mons).
+
+✨ CORE CAPABILITIES SHOWCASED IN THE 25-SECOND DEMO:
+
+1. 🌍 Explore Mars (Global to Regional):
+   Interactive 3D Mars globe with authentic multi-mission planetary textures, featuring Gale Crater, Jezero Crater, Olympus Mons, and Valles Marineris.
+
+2. 🏔️ 3D Terrain Intelligence & Terrain Evidence Mask (TEM):
+   Direct 3D elevation rendering with real-time switching between Natural Surface Imagery, Elevation DEM, Slope Map, Analytical Hillshade, and the Terrain Evidence Mask, exposing resolution grades from Grade 0 (HiRISE 1 m) to Grade 3 (MOLA baseline).
+
+3. 🧭 Evidence-Aware Mission Planner:
+   Multi-criteria pathfinding calculating Shortest, Least Slope, and Evidence-Aware Balanced routes across authentic topography, complete with synchronized SVG elevation profiles and epistemic [DERIVED] metrics.
+
+4. 🔬 Science Explorer:
+   Verified MSL Curiosity drill sites and outcrop targets pinned in 3D across Mount Sharp with direct links to authentic planetary records.
+
+5. 🤖 Curiosity Rover Replay:
+   Authentic 3D MSL Curiosity Rover model traversing the historical Sols 0–4,844 path with terrain-following pitch and roll orientation, synced timeline scrubber, and elevation profiles.
+
+6. 👨‍🚀 Astronaut Mission Mode (Crewed Marswalk):
+   Real-time third-person and inside-helmet first-person EVA simulation where the astronaut visibly walks across authentic 3D terrain topography with physics-grounded locomotion and live environmental telemetry.
+
+7. 📊 NASA Data & Scientific Transparency:
+   Full dataset catalog documenting instruments, product IDs, archive nodes, and mathematical methods.
+
+---
+
+#NASASpaceApps #SpaceApps2026 #MarsExploration #GaleCrater #CuriosityRover #PlanetaryScience #Mars2020 #OpenData #STEM #SpaceTechnology
