@@ -66,6 +66,22 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
   const regionalPivotRef = useRef<THREE.Group | null>(null);
   const marsSphereMeshRef = useRef<THREE.Mesh | null>(null);
   const loadedTexturesRef = useRef<{ [key: string]: THREE.Texture }>({});
+  const viewModeRef = useRef<'global' | 'regional'>(viewMode);
+  const regionalGroupsRef = useRef<{
+    gale: THREE.Group | null;
+    jezero: THREE.Group | null;
+    olympus: THREE.Group | null;
+    valles: THREE.Group | null;
+  }>({ gale: null, jezero: null, olympus: null, valles: null });
+  const regionalMaterialsRef = useRef<Array<{
+    mesh: THREE.Mesh;
+    originalMap: THREE.Texture | null;
+    mat: THREE.MeshStandardMaterial;
+  }>>([]);
+
+  useEffect(() => {
+    viewModeRef.current = viewMode;
+  }, [viewMode]);
 
   // Interaction and animation tracking
   const isDraggingRef = useRef(false);
@@ -218,7 +234,44 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
     const atmosphereMesh = new THREE.Mesh(atmosphereGeo, atmosphereMat);
     globalPivot.add(atmosphereMesh);
 
-    // 3. Load authentic Gale Crater 3D model into regional group
+    // 3. Setup Regional Destination Groups
+    const regionalGaleGroup = new THREE.Group();
+    const regionalJezeroGroup = new THREE.Group();
+    const regionalOlympusGroup = new THREE.Group();
+    const regionalVallesGroup = new THREE.Group();
+
+    regionalPivot.add(regionalGaleGroup);
+    regionalPivot.add(regionalJezeroGroup);
+    regionalPivot.add(regionalOlympusGroup);
+    regionalPivot.add(regionalVallesGroup);
+
+    regionalGroupsRef.current = {
+      gale: regionalGaleGroup,
+      jezero: regionalJezeroGroup,
+      olympus: regionalOlympusGroup,
+      valles: regionalVallesGroup,
+    };
+
+    // Helper for regional pins
+    const createRegionalPin = (x: number, y: number, z: number, color = 0xC94726) => {
+      const pin = new THREE.Group();
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.008, 0.008, 0.09, 8),
+        new THREE.MeshBasicMaterial({ color: 0xFFFFFF })
+      );
+      cyl.position.y = 0.045;
+      pin.add(cyl);
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.024, 12, 12),
+        new THREE.MeshBasicMaterial({ color })
+      );
+      sphere.position.y = 0.09;
+      pin.add(sphere);
+      pin.position.set(x, y, z);
+      return pin;
+    };
+
+    // A. Load authentic Gale Crater 3D model into regional Gale group
     const gltfLoader = new GLTFLoader();
     gltfLoader.load(
       '/models/gale_crater_mars.glb',
@@ -236,7 +289,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
         galeModel.scale.set(targetScale, targetScale, targetScale);
         galeModel.position.set(-center.x * targetScale, -center.y * targetScale, -center.z * targetScale);
 
-        // Enhance material response
+        // Enhance material response & record material for layer updates
         galeModel.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
             const m = child as THREE.Mesh;
@@ -247,11 +300,16 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
               if (mat.map) {
                 mat.map.colorSpace = THREE.SRGBColorSpace;
               }
+              regionalMaterialsRef.current.push({
+                mesh: m,
+                originalMap: mat.map,
+                mat: mat,
+              });
             }
           }
         });
 
-        regionalPivot.add(galeModel);
+        regionalGaleGroup.add(galeModel);
 
         // Curiosity historical traverse line on regional terrain
         const traversePoints = CURIOSITY_TRAVERSE.map(
@@ -261,24 +319,15 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
         const tubeGeo = new THREE.TubeGeometry(traverseCurve, 100, 0.012, 8, false);
         const tubeMat = new THREE.MeshBasicMaterial({ color: 0xC94726 });
         const traverseLine = new THREE.Mesh(tubeGeo, tubeMat);
-        regionalPivot.add(traverseLine);
+        regionalGaleGroup.add(traverseLine);
 
         // Waypoint beacons on regional terrain
         CURIOSITY_TRAVERSE.forEach((wp) => {
-          const wpPinGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.08, 8);
-          const wpPinMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF });
-          const wpPin = new THREE.Mesh(wpPinGeo, wpPinMat);
-          wpPin.position.set(wp.localCoords.x, wp.localCoords.y + 0.04, wp.localCoords.z);
-          regionalPivot.add(wpPin);
-
-          const wpHeadGeo = new THREE.SphereGeometry(0.024, 12, 12);
-          const wpHeadMat = new THREE.MeshBasicMaterial({ color: 0xC94726 });
-          const wpHead = new THREE.Mesh(wpHeadGeo, wpHeadMat);
-          wpHead.position.set(wp.localCoords.x, wp.localCoords.y + 0.08, wp.localCoords.z);
-          regionalPivot.add(wpHead);
+          const pin = createRegionalPin(wp.localCoords.x, wp.localCoords.y, wp.localCoords.z, 0xC94726);
+          regionalGaleGroup.add(pin);
         });
 
-        // 4. Load authentic Curiosity Rover model on regional terrain
+        // Load authentic Curiosity Rover model on regional terrain
         gltfLoader.load(
           '/models/curiosity-rover.glb',
           (roverGltf) => {
@@ -297,7 +346,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
               activeWp.localCoords.z
             );
             rover.rotation.y = Math.PI / 4;
-            regionalPivot.add(rover);
+            regionalGaleGroup.add(rover);
           },
           undefined,
           (err) => console.warn('Note: Curiosity 3D model deferred:', err)
@@ -306,6 +355,102 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
       undefined,
       (err) => console.warn('Note: Regional Gale Crater model deferred:', err)
     );
+
+    // B. Build 3D Regional Jezero Crater Relief
+    const jezeroGeo = new THREE.PlaneGeometry(3.6, 2.7, 96, 96);
+    jezeroGeo.rotateX(-Math.PI / 2);
+    const jPos = jezeroGeo.attributes.position;
+    for (let i = 0; i < jPos.count; i++) {
+      const x = jPos.getX(i);
+      const z = jPos.getZ(i);
+      const r = Math.sqrt(x * x + z * z);
+      const rim = 0.22 * Math.exp(-Math.pow((r - 1.25) / 0.25, 2));
+      const delta = (x < -0.2 && Math.abs(z) < 0.6) ? 0.12 * Math.exp(-((x + 0.6) * (x + 0.6) + z * z) / 0.4) : 0;
+      const floor = -0.15 * Math.exp(-Math.pow(r / 1.1, 2));
+      jPos.setY(i, rim + delta + floor);
+    }
+    jezeroGeo.computeVertexNormals();
+    const jezeroTex = textureLoader.load('/images/jezero-crater-aerial.png');
+    jezeroTex.colorSpace = THREE.SRGBColorSpace;
+    const jezeroMat = new THREE.MeshStandardMaterial({
+      map: jezeroTex,
+      roughness: 0.85,
+      metalness: 0.05,
+    });
+    const jezeroMesh = new THREE.Mesh(jezeroGeo, jezeroMat);
+    regionalJezeroGroup.add(jezeroMesh);
+    regionalMaterialsRef.current.push({
+      mesh: jezeroMesh,
+      originalMap: jezeroTex,
+      mat: jezeroMat,
+    });
+    regionalJezeroGroup.add(createRegionalPin(-0.15, 0.02, 0.1, 0x10B981)); // Perseverance Landing
+    regionalJezeroGroup.add(createRegionalPin(-0.65, 0.12, -0.05, 0xC94726)); // Western Delta Outcrop
+
+    // C. Build 3D Regional Olympus Mons Shield Volcano Relief
+    const olympusGeo = new THREE.PlaneGeometry(3.6, 2.7, 96, 96);
+    olympusGeo.rotateX(-Math.PI / 2);
+    const oPos = olympusGeo.attributes.position;
+    for (let i = 0; i < oPos.count; i++) {
+      const x = oPos.getX(i);
+      const z = oPos.getZ(i);
+      const r = Math.sqrt(x * x + z * z);
+      const shield = 0.85 * Math.exp(-Math.pow(r / 1.1, 2));
+      const caldera = r < 0.32 ? -0.18 * (1.0 - r / 0.32) : 0;
+      const scarp = r > 1.35 ? -0.25 * (1.0 - Math.exp(-Math.pow((r - 1.35) / 0.2, 2))) : 0;
+      oPos.setY(i, shield + caldera + scarp);
+    }
+    olympusGeo.computeVertexNormals();
+    const olympusTex = textureLoader.load('/images/olympus-mons-aerial.png');
+    olympusTex.colorSpace = THREE.SRGBColorSpace;
+    const olympusMat = new THREE.MeshStandardMaterial({
+      map: olympusTex,
+      roughness: 0.85,
+      metalness: 0.05,
+    });
+    const olympusMesh = new THREE.Mesh(olympusGeo, olympusMat);
+    regionalOlympusGroup.add(olympusMesh);
+    regionalMaterialsRef.current.push({
+      mesh: olympusMesh,
+      originalMap: olympusTex,
+      mat: olympusMat,
+    });
+    regionalOlympusGroup.add(createRegionalPin(0.0, 0.68, 0.0, 0xC94726)); // Summit Caldera
+    regionalOlympusGroup.add(createRegionalPin(1.05, 0.12, -0.7, 0xF59E0B)); // East Basal Scarp
+
+    // D. Build 3D Regional Valles Marineris Rift Canyon Relief
+    const vallesGeo = new THREE.PlaneGeometry(3.6, 2.7, 96, 96);
+    vallesGeo.rotateX(-Math.PI / 2);
+    const vPos = vallesGeo.attributes.position;
+    for (let i = 0; i < vPos.count; i++) {
+      const z = vPos.getZ(i);
+      const canyon = -0.75 * Math.exp(-Math.pow(z / 0.42, 2));
+      const terrace = 0.06 * Math.sin(z * 22) * Math.exp(-Math.pow(z / 0.6, 2));
+      vPos.setY(i, canyon + terrace);
+    }
+    vallesGeo.computeVertexNormals();
+    const vallesTex = textureLoader.load('/images/valles-marineris-aerial.png');
+    vallesTex.colorSpace = THREE.SRGBColorSpace;
+    const vallesMat = new THREE.MeshStandardMaterial({
+      map: vallesTex,
+      roughness: 0.85,
+      metalness: 0.05,
+    });
+    const vallesMesh = new THREE.Mesh(vallesGeo, vallesMat);
+    regionalVallesGroup.add(vallesMesh);
+    regionalMaterialsRef.current.push({
+      mesh: vallesMesh,
+      originalMap: vallesTex,
+      mat: vallesMat,
+    });
+    regionalVallesGroup.add(createRegionalPin(0.1, -0.68, 0.0, 0xC94726)); // Melas Chasma Trench
+    regionalVallesGroup.add(createRegionalPin(-0.8, -0.22, 0.38, 0x3B82F6)); // North Chasma Wall
+
+    // Initial destination visibility
+    regionalGaleGroup.visible = selectedDestination.id === 'gale-crater';
+    regionalJezeroGroup.visible = selectedDestination.id === 'jezero-crater';
+    regionalOlympusGroup.visible = selectedDestination.id === 'olympus-mons';
+    regionalVallesGroup.visible = selectedDestination.id === 'valles-marineris';
 
     // Lighting (Warm directional Martian sunlight creating authentic planetary terminator)
     const ambientLight = new THREE.AmbientLight(0xFFFFFF, 0.55);
@@ -330,7 +475,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
       currentDistanceRef.current += (targetDistanceRef.current - currentDistanceRef.current) * 0.08;
       camera.position.z = currentDistanceRef.current;
 
-      const activePivot = viewMode === 'regional' ? regionalPivot : globalPivot;
+      const activePivot = viewModeRef.current === 'regional' ? regionalPivot : globalPivot;
 
       // Smooth inertia rotation interpolation to target orientation
       if (!isDraggingRef.current) {
@@ -343,7 +488,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
         [id: string]: { x: number; y: number; visible: boolean; distToCenter: number };
       } = {};
 
-      if (viewMode === 'global') {
+      if (viewModeRef.current === 'global') {
         const marsMatrix = globalPivot.matrixWorld;
 
         DESTINATIONS.forEach((dest) => {
@@ -401,7 +546,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
       atmosphereGeo.dispose();
       atmosphereMat.dispose();
     };
-  }, [latLonToVector3, centerDestination, selectedDestination, marsRadius, viewMode]);
+  }, [latLonToVector3, centerDestination, marsRadius]);
 
   // Toggle visible scene group based on viewMode
   useEffect(() => {
@@ -419,46 +564,78 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
     }
   }, [viewMode, selectedDestination, centerDestination]);
 
-  // Update globe material whenever activeLayers change
+  // Toggle regional model visibility based on selectedDestination
   useEffect(() => {
-    if (!marsSphereMeshRef.current) return;
-    const mat = marsSphereMeshRef.current.material as THREE.MeshStandardMaterial;
-    if (!mat) return;
+    const { gale, jezero, olympus, valles } = regionalGroupsRef.current;
+    if (gale) gale.visible = selectedDestination.id === 'gale-crater';
+    if (jezero) jezero.visible = selectedDestination.id === 'jezero-crater';
+    if (olympus) olympus.visible = selectedDestination.id === 'olympus-mons';
+    if (valles) valles.visible = selectedDestination.id === 'valles-marineris';
+  }, [selectedDestination.id]);
 
+  // Update globe and regional materials whenever activeLayers change
+  useEffect(() => {
     const textures = loadedTexturesRef.current;
 
-    // Check which scientific layer is prioritized
-    if (activeLayers['terrain-evidence-mask'] && textures['terrain-evidence-mask']) {
-      mat.map = textures['terrain-evidence-mask'];
-      mat.bumpMap = textures['hillshade'] || null;
-      mat.bumpScale = 0.03;
-      mat.needsUpdate = true;
-    } else if (activeLayers['slope'] && textures['slope']) {
-      mat.map = textures['slope'];
-      mat.bumpMap = textures['hillshade'] || null;
-      mat.bumpScale = 0.03;
-      mat.needsUpdate = true;
-    } else if (activeLayers['elevation-dem'] && textures['elevation-dem']) {
-      mat.map = textures['elevation-dem'];
-      mat.bumpMap = textures['hillshade'] || null;
-      mat.bumpScale = 0.03;
-      mat.needsUpdate = true;
-    } else if (activeLayers['terrain-roughness'] && textures['terrain-roughness']) {
-      mat.map = textures['terrain-roughness'];
-      mat.bumpMap = textures['hillshade'] || null;
-      mat.bumpScale = 0.03;
-      mat.needsUpdate = true;
-    } else if (activeLayers['hillshade'] && textures['hillshade']) {
-      mat.map = textures['hillshade'];
-      mat.bumpMap = null;
-      mat.needsUpdate = true;
-    } else if (textures['surface-imagery']) {
-      // Revert to authentic NASA high-fidelity surface imagery
-      mat.map = textures['surface-imagery'];
-      mat.bumpMap = textures['hillshade'] || null;
-      mat.bumpScale = 0.035;
-      mat.needsUpdate = true;
+    // 1. Update Global Sphere Material
+    if (marsSphereMeshRef.current) {
+      const mat = marsSphereMeshRef.current.material as THREE.MeshStandardMaterial;
+      if (mat) {
+        if (activeLayers['terrain-evidence-mask'] && textures['terrain-evidence-mask']) {
+          mat.map = textures['terrain-evidence-mask'];
+          mat.bumpMap = textures['hillshade'] || null;
+          mat.bumpScale = 0.03;
+          mat.needsUpdate = true;
+        } else if (activeLayers['slope'] && textures['slope']) {
+          mat.map = textures['slope'];
+          mat.bumpMap = textures['hillshade'] || null;
+          mat.bumpScale = 0.03;
+          mat.needsUpdate = true;
+        } else if (activeLayers['elevation-dem'] && textures['elevation-dem']) {
+          mat.map = textures['elevation-dem'];
+          mat.bumpMap = textures['hillshade'] || null;
+          mat.bumpScale = 0.03;
+          mat.needsUpdate = true;
+        } else if (activeLayers['terrain-roughness'] && textures['terrain-roughness']) {
+          mat.map = textures['terrain-roughness'];
+          mat.bumpMap = textures['hillshade'] || null;
+          mat.bumpScale = 0.03;
+          mat.needsUpdate = true;
+        } else if (activeLayers['hillshade'] && textures['hillshade']) {
+          mat.map = textures['hillshade'];
+          mat.bumpMap = null;
+          mat.needsUpdate = true;
+        } else if (textures['surface-imagery']) {
+          mat.map = textures['surface-imagery'];
+          mat.bumpMap = textures['hillshade'] || null;
+          mat.bumpScale = 0.035;
+          mat.needsUpdate = true;
+        }
+      }
     }
+
+    // 2. Update Regional Terrain Materials
+    regionalMaterialsRef.current.forEach(({ originalMap, mat }) => {
+      if (activeLayers['terrain-evidence-mask'] && textures['terrain-evidence-mask']) {
+        mat.map = textures['terrain-evidence-mask'];
+        mat.needsUpdate = true;
+      } else if (activeLayers['slope'] && textures['slope']) {
+        mat.map = textures['slope'];
+        mat.needsUpdate = true;
+      } else if (activeLayers['elevation-dem'] && textures['elevation-dem']) {
+        mat.map = textures['elevation-dem'];
+        mat.needsUpdate = true;
+      } else if (activeLayers['terrain-roughness'] && textures['terrain-roughness']) {
+        mat.map = textures['terrain-roughness'];
+        mat.needsUpdate = true;
+      } else if (activeLayers['hillshade'] && textures['hillshade']) {
+        mat.map = textures['hillshade'];
+        mat.needsUpdate = true;
+      } else if (originalMap) {
+        mat.map = originalMap;
+        mat.needsUpdate = true;
+      }
+    });
   }, [activeLayers]);
 
   // Mouse / Touch Interaction for Free Planetary Rotation and Surface Point Inspection
@@ -718,7 +895,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
         <div className="absolute top-5 left-5 z-30 flex items-center gap-2 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-[#EAEAEA] shadow-md pointer-events-auto">
           <button
             onClick={() => onViewModeChange('global')}
-            className="flex items-center gap-1.5 text-[12px] font-bold text-[#C94726] hover:text-[#B33B1D] bg-[#FCE9E1] px-2.5 py-1 rounded-xl transition-colors"
+            className="flex items-center gap-1.5 text-[12px] font-bold text-[#C94726] hover:text-[#B33B1D] bg-[#FCE9E1] px-2.5 py-1 rounded-xl transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Return to Global</span>
@@ -726,12 +903,54 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
           <div className="h-4 w-[1px] bg-[#EAEAEA]" />
           <div className="text-left">
             <span className="block text-[11px] font-extrabold text-[#111111] leading-none">
-              Gale Crater Regional Model
+              {selectedDestination.displayName} Regional Model
             </span>
             <span className="block text-[9.5px] text-[#737373] mt-0.5 leading-none">
-              Mount Sharp • Curiosity Traverse • HiRISE 1m/px
+              {selectedDestination.subtitle} • {selectedDestination.keyMission} • {selectedDestination.latDisplay}, {selectedDestination.lonDisplay}
             </span>
           </div>
+        </div>
+      )}
+
+      {/* Regional View 4 Rectangular Destination Cards Dock */}
+      {viewMode === 'regional' && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-white/95 backdrop-blur-md p-1.5 px-2 rounded-2xl border border-[#EAEAEA] shadow-lg pointer-events-auto max-w-[calc(100%-320px)] overflow-x-auto no-scrollbar">
+          {DESTINATIONS.map((dest) => {
+            const isSelected = selectedDestination.id === dest.id;
+            return (
+              <button
+                key={dest.id}
+                onClick={() => onSelectDestination(dest)}
+                className={`flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border transition-all duration-200 cursor-pointer shrink-0 ${
+                  isSelected
+                    ? 'bg-[#FCE9E1]/90 border-[#C94726] shadow-2xs scale-[1.02]'
+                    : 'bg-white border-[#EAEAEA] hover:border-[#CCCCCC] hover:bg-[#FAFAFA]'
+                }`}
+              >
+                <div className="relative w-11 h-8 rounded-lg overflow-hidden border border-[#EAEAEA] shrink-0 bg-neutral-100">
+                  <img
+                    src={dest.previewImage}
+                    alt={dest.displayName}
+                    className="w-full h-full object-cover"
+                  />
+                  {isSelected && (
+                    <div className="absolute inset-0 border-2 border-[#C94726] rounded-lg pointer-events-none" />
+                  )}
+                </div>
+                <div className="text-left flex flex-col justify-center">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-[#C94726]' : 'bg-[#999999]'}`} />
+                    <span className={`text-[11px] font-bold leading-tight ${isSelected ? 'text-[#C94726]' : 'text-[#111111]'}`}>
+                      {dest.displayName}
+                    </span>
+                  </div>
+                  <span className="text-[9px] text-[#737373] leading-tight mt-0.5 font-medium">
+                    {dest.subtitle}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
         </div>
       )}
 

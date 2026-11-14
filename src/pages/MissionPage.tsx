@@ -63,9 +63,16 @@ export const MissionPage: React.FC = () => {
 
   // Overlays
   const [showRoute, setShowRoute] = useState<boolean>(true);
-  const [showEvidenceMask, setShowEvidenceMask] = useState<boolean>(true);
+  const [showEvidenceMask, setShowEvidenceMask] = useState<boolean>(false);
   const [showSlopeMap, setShowSlopeMap] = useState<boolean>(false);
   const [showScienceTargets, setShowScienceTargets] = useState<boolean>(true);
+
+  // Synchronized layer selection
+  const handleSelectLayer = (id: string) => {
+    setSelectedLayer(id);
+    setShowEvidenceMask(id === 'evidence-mask');
+    setShowSlopeMap(id === 'slope');
+  };
 
   // Live telemetry broadcast from GaleCrater3DViewer
   const [liveTelemetry, setLiveTelemetry] = useState<MissionTelemetryData | null>(null);
@@ -384,7 +391,16 @@ export const MissionPage: React.FC = () => {
                   <span className="text-[11.5px] font-semibold text-[#111111]">Terrain Evidence Mask</span>
                 </div>
                 <button
-                  onClick={() => setShowEvidenceMask(!showEvidenceMask)}
+                  onClick={() => {
+                    const next = !showEvidenceMask;
+                    setShowEvidenceMask(next);
+                    if (next) {
+                      setSelectedLayer('evidence-mask');
+                      setShowSlopeMap(false);
+                    } else if (selectedLayer === 'evidence-mask') {
+                      setSelectedLayer('surface-imagery');
+                    }
+                  }}
                   className={`w-9 h-5 rounded-full p-0.5 transition-colors duration-200 cursor-pointer ${
                     showEvidenceMask ? 'bg-[#C94726]' : 'bg-[#E5E5E5]'
                   }`}
@@ -401,7 +417,16 @@ export const MissionPage: React.FC = () => {
                   <span className="text-[11.5px] font-semibold text-[#111111]">Slope Map</span>
                 </div>
                 <button
-                  onClick={() => setShowSlopeMap(!showSlopeMap)}
+                  onClick={() => {
+                    const next = !showSlopeMap;
+                    setShowSlopeMap(next);
+                    if (next) {
+                      setSelectedLayer('slope');
+                      setShowEvidenceMask(false);
+                    } else if (selectedLayer === 'slope') {
+                      setSelectedLayer('surface-imagery');
+                    }
+                  }}
                   className={`w-9 h-5 rounded-full p-0.5 transition-colors duration-200 cursor-pointer ${
                     showSlopeMap ? 'bg-[#C94726]' : 'bg-[#E5E5E5]'
                   }`}
@@ -463,6 +488,14 @@ export const MissionPage: React.FC = () => {
             <GaleCrater3DViewer
               mode="mission"
               activeLayers={activeLayers}
+              layerOpacity={{
+                'surface-imagery': 100,
+                'elevation-dem': 95,
+                'slope': 90,
+                'hillshade': 80,
+                'roughness': 85,
+                'evidence-mask': 85,
+              }}
               missionRoute={selectedRoute}
               missionProgress={missionProgress}
               onMissionProgressChange={(prog) => setMissionProgress(prog)}
@@ -489,7 +522,7 @@ export const MissionPage: React.FC = () => {
                 ].map((l) => (
                   <button
                     key={l.id}
-                    onClick={() => setSelectedLayer(l.id)}
+                    onClick={() => handleSelectLayer(l.id)}
                     className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
                       selectedLayer === l.id
                         ? 'bg-[#C94726] text-white shadow-2xs'

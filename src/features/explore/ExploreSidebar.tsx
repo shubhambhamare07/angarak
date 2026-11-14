@@ -152,29 +152,49 @@ export const ExploreSidebar: React.FC<ExploreSidebarProps> = ({
             </button>
 
             {destinationsOpen && (
-              <div className="p-1.5 space-y-0.5 divide-y divide-[#F5F5F5]">
+              <div className="p-1.5 space-y-1">
                 {DESTINATIONS.map((dest) => {
                   const isSelected = selectedDestination.id === dest.id;
                   return (
                     <button
                       key={dest.id}
                       onClick={() => onSelectDestination(dest)}
-                      className={`w-full flex items-center justify-between p-2 rounded-[10px] text-left transition-all duration-200 ${
+                      className={`w-full flex items-center justify-between p-2 rounded-xl text-left transition-all duration-200 cursor-pointer ${
                         isSelected
-                          ? 'bg-[#FCE9E1] text-[#C94726] font-semibold'
-                          : 'hover:bg-[#FAFAFA] text-[#333333]'
+                          ? 'bg-[#FCE9E1] border border-[#C94726]/40 text-[#C94726] shadow-2xs'
+                          : 'hover:bg-[#FAFAFA] border border-transparent text-[#333333]'
                       }`}
                     >
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            isSelected ? 'bg-[#C94726]' : 'bg-[#CCCCCC]'
-                          }`}
-                        />
-                        <span className="text-[12px]">{dest.name}</span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="relative w-11 h-8 rounded-lg overflow-hidden border border-[#EAEAEA] shrink-0 bg-neutral-100">
+                          <img
+                            src={dest.previewImage}
+                            alt={dest.displayName}
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                          />
+                          {isSelected && (
+                            <div className="absolute inset-0 border-2 border-[#C94726] rounded-lg pointer-events-none" />
+                          )}
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                isSelected ? 'bg-[#C94726]' : 'bg-[#CCCCCC]'
+                              }`}
+                            />
+                            <span className={`text-[12px] font-bold truncate ${isSelected ? 'text-[#C94726]' : 'text-[#111111]'}`}>
+                              {dest.displayName}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-[#737373] truncate pl-3">
+                            {dest.subtitle} • {dest.latDisplay}, {dest.lonDisplay}
+                          </span>
+                        </div>
                       </div>
                       <ChevronRight
-                        className={`w-3.5 h-3.5 ${
+                        className={`w-3.5 h-3.5 shrink-0 ml-1 ${
                           isSelected ? 'text-[#C94726]' : 'text-[#CCCCCC]'
                         }`}
                       />
