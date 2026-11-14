@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Navbar } from '../components/Navbar';
 import { GaleCrater3DViewer } from '../features/terrain/GaleCrater3DViewer';
 import { CURIOSITY_TRAVERSE, TraverseWaypoint } from '../data/galeScienceData';
@@ -23,7 +23,10 @@ import {
   Mountain,
   Sliders,
   X,
-  Radio
+  Radio,
+  SkipBack,
+  SkipForward,
+  Camera
 } from 'lucide-react';
 
 interface TraverseSegment {
@@ -100,20 +103,26 @@ export const RoverReplayPage: React.FC = () => {
   const [replayProgress, setReplayProgress] = useState<number>(0.635); // Matches Sol ~2,937 (Pahrump Hills area)
   const [selectedSegmentId, setSelectedSegmentId] = useState<string>('seg-4');
   
-  // Toggles
+  // Toggles & Terrain Layers
   const [showWaypoints, setShowWaypoints] = useState<boolean>(true);
   const [showObservations, setShowObservations] = useState<boolean>(true);
-  const [showLayersMenu, setShowLayersMenu] = useState<boolean>(false);
-  const [activeLayers, setActiveLayers] = useState<Record<string, boolean>>({
-    'curiosity-traverse': true,
-    'slope': false,
-  });
+  const [showTraverseLine, setShowTraverseLine] = useState<boolean>(true);
+  const [cameraFollowRover, setCameraFollowRover] = useState<boolean>(true);
+  const [selectedLayer, setSelectedLayer] = useState<string>('surface-imagery');
+
+  // Active layers dynamically mapped to 3D terrain shaders
+  const activeLayers = useMemo(() => ({
+    'surface-imagery': selectedLayer === 'surface-imagery',
+    'elevation-dem': selectedLayer === 'elevation-dem',
+    'slope': selectedLayer === 'slope',
+    'hillshade': selectedLayer === 'hillshade',
+    'roughness': selectedLayer === 'roughness',
+    'evidence-mask': selectedLayer === 'evidence-mask',
+    'curiosity-traverse': showTraverseLine,
+  }), [selectedLayer, showTraverseLine]);
 
   // Modal inspection states
   const [observationModalOpen, setObservationModalOpen] = useState<boolean>(false);
-  const [currentWaypoint, setCurrentWaypoint] = useState<TraverseWaypoint>(
-    CURIOSITY_TRAVERSE.find((w) => w.sol === 753) || CURIOSITY_TRAVERSE[5]
-  );
 
   // Playback timer loop
   useEffect(() => {
@@ -135,6 +144,34 @@ export const RoverReplayPage: React.FC = () => {
 
   // Derived current sol and waypoint calculation from progress
   const currentSol = Math.round(replayProgress * 4844);
+
+  // Dynamically synchronize currentWaypoint from authentic CURIOSITY_TRAVERSE
+  const currentWaypoint = useMemo(() => {
+    let closest = CURIOSITY_TRAVERSE[0];
+    let minDiff = Infinity;
+    CURIOSITY_TRAVERSE.forEach((w) => {
+      const diff = Math.abs(w.sol - currentSol);
+      if (diff < minDiff) {
+        minDiff = diff;
+        closest = w;
+      }
+    });
+    return closest;
+  }, [currentSol]);
+
+  const handlePrevWaypoint = () => {
+    const currentIdx = CURIOSITY_TRAVERSE.findIndex((w) => w.sol === currentWaypoint.sol);
+    const prevIdx = Math.max(0, currentIdx - 1);
+    const progress = prevIdx / (CURIOSITY_TRAVERSE.length - 1);
+    setReplayProgress(progress);
+  };
+
+  const handleNextWaypoint = () => {
+    const currentIdx = CURIOSITY_TRAVERSE.findIndex((w) => w.sol === currentWaypoint.sol);
+    const nextIdx = Math.min(CURIOSITY_TRAVERSE.length - 1, currentIdx + 1);
+    const progress = nextIdx / (CURIOSITY_TRAVERSE.length - 1);
+    setReplayProgress(progress);
+  };
 
   // Format timestamp (MM:SS) based on progress (total 04:36 = 276 seconds)
   const totalSeconds = 276;
@@ -319,14 +356,14 @@ export const RoverReplayPage: React.FC = () => {
               </div>
 
               <div 
-                onClick={() => setActiveLayers(prev => ({ ...prev, slope: !prev.slope }))}
+                onClick={() => setSelectedLayer(prev => prev === 'slope' ? 'surface-imagery' : 'slope')}
                 className="flex items-center justify-between py-1.5 px-2 bg-[#FAFAFA] hover:bg-[#F2F2F2] rounded-xl border border-[#EAEAEA] cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-2">
                   <Layers className="w-3.5 h-3.5 text-[#737373]" />
-                  <span className="text-[11.5px] font-semibold text-[#111111]">Show Terrain Layers</span>
+                  <span className="text-[11.5px] font-semibold text-[#111111]">Show Slope Layer</span>
                 </div>
-                <ChevronRight className={`w-3.5 h-3.5 text-[#737373] transition-transform ${activeLayers.slope ? 'rotate-90 text-[#C94726]' : ''}`} />
+                <ChevronRight className={`w-3.5 h-3.5 text-[#737373] transition-transform ${selectedLayer === 'slope' ? 'rotate-90 text-[#C94726]' : ''}`} />
               </div>
             </div>
           </div>
@@ -392,27 +429,73 @@ export const RoverReplayPage: React.FC = () => {
               replayProgress={replayProgress}
               isPlaying={isPlaying}
               currentWaypoint={currentWaypoint}
-              onSelectWaypoint={(w) => setCurrentWaypoint(w)}
+              onSelectWaypoint={(w) => {
+                const idx = CURIOSITY_TRAVERSE.findIndex((x) => x.sol === w.sol);
+                if (idx >= 0) setReplayProgress(idx / (CURIOSITY_TRAVERSE.length - 1));
+              }}
               showWaypoints={showWaypoints}
               showObservations={showObservations}
+              cameraFollowRover={cameraFollowRover}
               className="w-full h-full"
             />
 
+            {/* Floating Surface Layer Selector */}
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
+              <div className="bg-white/95 backdrop-blur-md rounded-2xl p-1 border border-[#EAEAEA] shadow-md flex items-center gap-1">
+                {[
+                  { id: 'surface-imagery', label: 'Surface Imagery' },
+                  { id: 'elevation-dem', label: 'Elevation DEM' },
+                  { id: 'slope', label: 'Slope Map' },
+                  { id: 'hillshade', label: 'Hillshade' },
+                  { id: 'roughness', label: 'Roughness' },
+                  { id: 'evidence-mask', label: 'Evidence Mask' },
+                ].map((l) => (
+                  <button
+                    key={l.id}
+                    onClick={() => setSelectedLayer(l.id)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                      selectedLayer === l.id
+                        ? 'bg-[#C94726] text-white shadow-2xs'
+                        : 'text-[#666666] hover:text-[#111111] hover:bg-[#FAFAFA]'
+                    }`}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Floating Replay Player Bar at bottom of 3D Viewport */}
             <div className="absolute bottom-3 left-3 right-3 z-30 pointer-events-auto">
-              <div className="bg-[#2D1B18]/90 backdrop-blur-md rounded-2xl px-4 py-3 border border-white/10 text-white shadow-xl flex items-center gap-4">
-                {/* Play / Pause Toggle Button */}
-                <button
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  className="w-10 h-10 rounded-full bg-[#C94726] hover:bg-[#B33B1D] text-white flex items-center justify-center shadow-md shrink-0 transition-transform active:scale-95"
-                  title={isPlaying ? 'Pause Replay' : 'Play Replay'}
-                >
-                  {isPlaying ? (
-                    <Pause className="w-4 h-4 fill-white" />
-                  ) : (
-                    <Play className="w-4 h-4 fill-white ml-0.5" />
-                  )}
-                </button>
+              <div className="bg-[#2D1B18]/90 backdrop-blur-md rounded-2xl px-4 py-3 border border-white/10 text-white shadow-xl flex items-center gap-3">
+                {/* Play / Pause / Skip Controls */}
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={handlePrevWaypoint}
+                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                    title="Jump to Previous Waypoint"
+                  >
+                    <SkipBack className="w-3.5 h-3.5 fill-white" />
+                  </button>
+                  <button
+                    onClick={() => setIsPlaying(!isPlaying)}
+                    className="w-10 h-10 rounded-full bg-[#C94726] hover:bg-[#B33B1D] text-white flex items-center justify-center shadow-md shrink-0 transition-transform active:scale-95 cursor-pointer"
+                    title={isPlaying ? 'Pause Replay' : 'Play Replay'}
+                  >
+                    {isPlaying ? (
+                      <Pause className="w-4 h-4 fill-white" />
+                    ) : (
+                      <Play className="w-4 h-4 fill-white ml-0.5" />
+                    )}
+                  </button>
+                  <button
+                    onClick={handleNextWaypoint}
+                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                    title="Jump to Next Waypoint"
+                  >
+                    <SkipForward className="w-3.5 h-3.5 fill-white" />
+                  </button>
+                </div>
 
                 {/* Sol Counter */}
                 <div className="flex items-baseline gap-1 shrink-0 font-mono">
@@ -438,25 +521,37 @@ export const RoverReplayPage: React.FC = () => {
                   {formatTime(currentSeconds)} <span className="text-white/40">/ 04:36</span>
                 </div>
 
-                {/* Right Control Icons */}
+                {/* Camera Follow Toggle & Right Controls */}
                 <div className="flex items-center gap-2 border-l border-white/15 pl-3">
                   <button
+                    onClick={() => setCameraFollowRover(!cameraFollowRover)}
+                    className={`px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-[11px] font-bold transition-all cursor-pointer ${
+                      cameraFollowRover
+                        ? 'bg-[#C94726] text-white shadow-2xs'
+                        : 'bg-white/10 text-white/80 hover:bg-white/20 hover:text-white'
+                    }`}
+                    title="Toggle Camera Follow Rover"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Follow Rover</span>
+                  </button>
+                  <button
                     onClick={() => setObservationModalOpen(true)}
-                    className="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white transition-colors"
+                    className="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
                     title="View Observation Image Gallery"
                   >
                     <ImageIcon className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => setReplayProgress(0.635)}
-                    className="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white transition-colors"
-                    title="Focus on Current Rover"
+                    className="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
+                    title="Focus on Pahrump Hills"
                   >
                     <Eye className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => setReplayProgress(0)}
-                    className="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white transition-colors"
+                    className="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
                     title="Reset to Bradbury Landing (Sol 0)"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -619,12 +714,12 @@ export const RoverReplayPage: React.FC = () => {
             <div className="relative w-full h-36 rounded-xl overflow-hidden border border-[#EAEAEA] group">
               <img 
                 src="/images/gale-crater-aerial.png" 
-                alt="Pahrump Hills Strata" 
+                alt={currentWaypoint.name} 
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" 
               />
               <button 
                 onClick={() => setObservationModalOpen(true)}
-                className="absolute bottom-2 right-2 w-7 h-7 bg-black/60 hover:bg-black/80 text-white rounded-lg backdrop-blur-md flex items-center justify-center transition-colors"
+                className="absolute bottom-2 right-2 w-7 h-7 bg-black/60 hover:bg-black/80 text-white rounded-lg backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
                 title="Expand Observation Image"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
@@ -638,7 +733,7 @@ export const RoverReplayPage: React.FC = () => {
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-[15px] font-extrabold text-[#111111] tracking-tight">
-                  Pahrump Hills
+                  {currentWaypoint.name}
                 </h3>
                 <span className="flex items-center gap-1 text-[9.5px] font-bold text-[#34A853] bg-[#E6F4EA] px-2 py-0.5 rounded-full">
                   <CheckCircle2 className="w-3 h-3" />
@@ -646,7 +741,7 @@ export const RoverReplayPage: React.FC = () => {
                 </span>
               </div>
               <span className="text-[11px] text-[#737373]">
-                Curiosity (MSL) • Sol 2,937
+                Curiosity (MSL) • Sol {currentWaypoint.sol}
               </span>
             </div>
 
@@ -657,35 +752,39 @@ export const RoverReplayPage: React.FC = () => {
                   <MapPin className="w-3 h-3 text-[#C94726]" />
                   Latitude
                 </span>
-                <span className="font-mono font-bold text-[#111111]">-4.662°</span>
+                <span className="font-mono font-bold text-[#111111]">{currentWaypoint.lat.toFixed(3)}° S</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#737373] flex items-center gap-1.5">
                   <Compass className="w-3 h-3 text-[#C94726]" />
                   Longitude (E)
                 </span>
-                <span className="font-mono font-bold text-[#111111]">137.420°</span>
+                <span className="font-mono font-bold text-[#111111]">{currentWaypoint.lon.toFixed(3)}° E</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#737373] flex items-center gap-1.5">
                   <Mountain className="w-3 h-3 text-[#C94726]" />
                   Elevation
                 </span>
-                <span className="font-mono font-bold text-[#111111]">~ -4,476 m</span>
+                <span className="font-mono font-bold text-[#111111]">~ {currentWaypoint.elevation} m</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#737373] flex items-center gap-1.5">
                   <Layers className="w-3 h-3 text-[#C94726]" />
                   Target Type
                 </span>
-                <span className="font-semibold text-[#111111]">Geological Feature</span>
+                <span className="font-semibold text-[#111111]">Geological Site</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#737373] flex items-center gap-1.5">
                   <Sliders className="w-3 h-3 text-[#C94726]" />
                   Key Instruments
                 </span>
-                <span className="font-semibold text-[#111111] text-[10.5px]">Mastcam • ChemCam • APXS</span>
+                <span className="font-semibold text-[#111111] text-[10.5px]">
+                  {currentWaypoint.instruments && currentWaypoint.instruments.length > 0 
+                    ? currentWaypoint.instruments.join(' • ') 
+                    : 'Mastcam • ChemCam • APXS'}
+                </span>
               </div>
             </div>
 
@@ -693,7 +792,7 @@ export const RoverReplayPage: React.FC = () => {
             <div className="flex flex-col gap-1.5">
               <span className="text-[11px] font-bold text-[#111111]">Observation Summary</span>
               <p className="text-[11px] text-[#555555] leading-relaxed bg-[#FAFAFA] p-2.5 rounded-xl border border-[#EAEAEA]">
-                Layered sedimentary rocks with varied textures indicating past aqueous activity in Gale Crater. Fine-laminated mudstones interbedded with cross-stratified sandstones representing the onset of Mount Sharp lacustrine sedimentary accumulation.
+                {currentWaypoint.keyObservation || 'Layered sedimentary rocks with varied textures indicating past aqueous activity in Gale Crater.'}
               </p>
             </div>
           </div>
@@ -719,12 +818,12 @@ export const RoverReplayPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[#C94726]" />
                 <h3 className="text-[16px] font-bold text-[#111111]">
-                  Pahrump Hills Basal Strata (Sol 2,937)
+                  {currentWaypoint.name} (Sol {currentWaypoint.sol})
                 </h3>
               </div>
               <button
                 onClick={() => setObservationModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#FAFAFA] hover:bg-[#F0F0F0] text-[#737373] flex items-center justify-center"
+                className="w-8 h-8 rounded-full bg-[#FAFAFA] hover:bg-[#F0F0F0] text-[#737373] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -733,7 +832,7 @@ export const RoverReplayPage: React.FC = () => {
             <div className="w-full h-64 rounded-2xl overflow-hidden border border-[#EAEAEA]">
               <img 
                 src="/images/gale-crater-aerial.png" 
-                alt="NASA Mastcam Observation" 
+                alt={currentWaypoint.name} 
                 className="w-full h-full object-cover" 
               />
             </div>
@@ -744,22 +843,22 @@ export const RoverReplayPage: React.FC = () => {
                 <p className="font-bold text-[#111111]">Mast Camera 100mm Focal Length (Mastcam)</p>
               </div>
               <div>
-                <span className="text-[#737373]">PDS Product ID:</span>
-                <p className="font-mono font-bold text-[#111111]">0753ML0032390000305096E01_DXXX</p>
+                <span className="text-[#737373]">PDS Target Location:</span>
+                <p className="font-mono font-bold text-[#111111]">{currentWaypoint.lat.toFixed(4)}° S, {currentWaypoint.lon.toFixed(4)}° E</p>
               </div>
               <div>
                 <span className="text-[#737373]">Spatial Epistemic Badge:</span>
                 <p className="font-bold text-[#34A853]">[MEASURED] Authentic NASA Data</p>
               </div>
               <div>
-                <span className="text-[#737373]">Scientific Publication:</span>
-                <p className="font-bold text-[#111111]">Grotzinger et al., Science 350 (2015)</p>
+                <span className="text-[#737373]">PDS Archive Record:</span>
+                <p className="font-bold text-[#111111]">NASA PDS MSL Analyst's Notebook</p>
               </div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
               <a
-                href="https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx?target=pahrump_hills"
+                href={currentWaypoint.pdsUrl || "https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx"}
                 target="_blank"
                 rel="noreferrer"
                 className="px-4 py-2 rounded-xl bg-[#C94726] hover:bg-[#B33B1D] text-white text-[12px] font-bold flex items-center gap-1.5 transition-colors"

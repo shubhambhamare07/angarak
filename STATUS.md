@@ -1,9 +1,9 @@
 # ANGARAK — Current Project Status
 
-**Last Updated**: 2026-11-14T22:18:00+05:30
+**Last Updated**: 2026-11-14T23:00:00+05:30
 **Current Phase**: PHASE 2 — SCREEN-BY-SCREEN IMPLEMENTATION & SCIENTIFIC INTELLIGENCE  
-**Active Milestone**: SCREEN 04 (MISSION PLANNER / MARSWALK) FULLY UPGRADED & VERIFIED AT 1672 × 941  
-**Milestone Status**: FULL PRODUCTION READINESS WITH AUTHENTIC 3D ASSETS, POINT-TO-POINT A* ROUTING & SCIENTIFIC TRANSPARENCY  
+**Active Milestone**: SCREEN 06 (CURIOSITY ROVER REPLAY) & SCREEN 07 (ASTRONAUT MISSION MODE) COMPLETE & VERIFIED AT 1672 × 941  
+**Milestone Status**: FULL PRODUCTION READINESS WITH 3D WASD CONTROLLER, SLOPE-ALIGNED PITCH/ROLL, MULTI-LAYER VIEWER, & LIVE HIDH TELEMETRY  
 
 ---
 
@@ -57,12 +57,13 @@ All 8 major screens of **ANGARAK (अंगारक)** are now fully implemente
   - `Replay Controls`: Select Traverse Segment dropdown, Replay Speed segmented buttons (0.5×, 1×, 2×, 4×), Toggles: Show Waypoints, Show Observations, Show Terrain Layers.
   - `Mission Timeline`: Chronological phases with green checkmarks, active orange play indicator for current segment (`Sol 2793 – 3200`), upcoming indicators. Clicking seeks the replay to that phase.
 - [x] **Central 3D Viewport**:
-  - Authentic Gale Crater 3D terrain with authentic Curiosity rover model placed on the traverse path facing heading direction.
+  - Authentic Gale Crater 3D terrain with authentic Curiosity rover model placed on the traverse path facing heading direction, with real-time slope-aware pitch and roll orientation.
   - Floating 3D/2D callout badges (`Rocknest Sol 53`, active orange rover pulsating marker, `Pahrump Hills Sol 2798`, `Mount Sharp ~5,500 m`).
+  - Floating Surface Layer Selector: Real-time toggling between Natural Surface Imagery (Default), Elevation DEM, Slope Map, Analytical Hillshade, Roughness, and Evidence Mask directly in the 3D viewport.
   - Compass, scale bar, vertical map controls (+, -, orient, fullscreen).
-  - Floating player bar at bottom of viewport: Play/pause button, `Sol 2,937 / 4,844` counter, seek scrub bar, timestamp `02:14 / 04:36`, observation modal trigger, camera mode toggle.
+  - Floating player bar at bottom of viewport: Play/pause button, Prev/Next waypoint jump buttons, Reset to Sol 0 button, `Sol 2,937 / 4,844` counter, seek scrub bar, timestamp `02:14 / 04:36`, observation modal trigger, and Camera Follow Rover mode toggle.
 - [x] **Right Column**:
-  - `Current Waypoint` with Sol badge (`Sol 2,937`): Authentic photo preview with expand modal, title `Pahrump Hills` + `NASA Verified` badge, lat/lon/elevation/type/instruments, `Observation Summary`, and `View NASA Observation ↗` button.
+  - `Current Waypoint` dynamically synced with Sol badge (`Sol 2,937`): Authentic photo preview with expand modal, title `Pahrump Hills` + `NASA Verified` badge, lat/lon/elevation/type/instruments, `Observation Summary`, and `View NASA Observation ↗` button.
 - [x] **Bottom Analytics Strip**:
   - `Traverse Overview`: 34.8 km Total Distance, 4,844 Total Sols, 228 Key Waypoints.
   - `Elevation Profile (Current Segment)`: SVG profile line from -4,700 m to -4,300 m with moving rover dot.
@@ -75,16 +76,21 @@ All 8 major screens of **ANGARAK (अंगारक)** are now fully implemente
 
 - [x] **Sub-Header**: Eyebrow `ASTRONAUT MISSION MODE`, Heading `Astronaut Mission Mode`, description, and telemetry (`EVA-01: Gale Crater`, Route: Balanced 12.9 km, Duration: ~5 h 27 min, Elevation Gain: +612 m, Evidence Exposure: 89% G0–G1).
 - [x] **Left Column**:
-  - `Mission Setup`: Selected Route dropdown (`Route C — Balanced 12.9 km`), Astronaut card (`EVA Crew-01 Surface Exploration`), View Mode selector (3 buttons: `Third Person`, `First Person`, `Follow Route`), Overlays switches (`Mission Route`, `Terrain Evidence Mask`, `Slope Map`, `Science Targets`).
+  - `Mission Setup`: Selected Route dropdown (`Route C — Balanced 12.9 km`), Astronaut card (`EVA Crew-01 Surface Exploration`), View Mode selector (3 buttons: `Third Person` [Default Game View], `First Person` [Helmet Visor], `Follow Route`), Navigation Mode toggle (`Follow Route` vs `Free Explore [WASD]`), Overlays switches (`Mission Route`, `Terrain Evidence Mask`, `Slope Map`, `Science Targets`).
   - Large `Start Mission` / `Pause Mission` solid orange button.
 - [x] **Central 3D Viewport**:
-  - Authentic Gale Crater with authentic `astronaut.glb` model walking along the chosen route with procedural bobbing cadence.
+  - Authentic Gale Crater with authentic `astronaut.glb` model walking along the chosen route with procedural bobbing cadence and slope alignment.
+  - Third-Person default camera orbiting behind the astronaut avatar with smooth drag orbit and zoom.
+  - Full WASD character controller (`W`, `A`, `S`, `D` move, `Shift` sprint, `E` sample target) allowing free exploration across authentic Gale Crater topography with real-time elevation sampling.
+  - Floating Surface Layer Selector: Surface Imagery, Elevation DEM, Slope Map, Analytical Hillshade, Roughness, and Evidence Mask.
+  - Nearby Science Alert Prompt: Automatically flags when approaching science targets (e.g. `Boxwork Area`) with one-click or `[E]` key sample capture.
   - Floating Distance HUD: `Distance 6.8 km / 12.9 km` with orange progress bar (bottom-left).
+  - Floating WASD Controller Guide Pill (bottom-center).
   - Mini-map Radar Inset: Gale Crater aerial view with route polyline and dynamic progress dot (bottom-right).
 - [x] **Right Column**:
-  - `Mission Telemetry`: Surface Temp (-62°C), Atmospheric Pressure (610 Pa), Radiation RAD (0.21 mSv/day), Wind Speed (5.4 m/s), Dust Opacity (0.6), Solar Irradiance (480 W/m²), all carrying epistemic badges `[MEASURED]` / `[SIMULATED]`.
-  - `Current Segment`: Elevation profile SVG with current position indicator, `6.8 km Covered`, `+278 m Gain`, `12.4° Avg. Slope`.
-  - `Next Target`: `Pahrump Hills` preview card (`Sol ~ 2,979 • ~ 2.1 km ahead`), and `Capture Observation` button.
+  - `Mission Telemetry`: Real-time sampled Coordinates, MOLA Elevation, Surface Temp, Atmospheric Pressure, Radiation RAD, Wind Speed, all carrying epistemic badges `[MEASURED]` / `[SIMULATED]`.
+  - `Life Support Panel` carrying `[SIMULATED HIDH MODEL]` badge: O2 Reserve (%), Suit Battery (%), Suit Pure O2 (29.6 kPa), Heart Rate (bpm).
+  - `Active Target`: `Boxwork Area` preview card (`Sol 4534 • Verified Outcrop`), and `Capture Field Observation` button.
 - [x] **Bottom Analytics Strip**:
   - `Mission Progress`: Radial progress circle (`53%`, `6.8 km / 12.9 km Distance Covered`).
   - `Terrain & Safety`: Verified checks for average slope and maximum slope.

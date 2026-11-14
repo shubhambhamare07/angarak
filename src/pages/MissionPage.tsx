@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Navbar } from '../components/Navbar';
-import { GaleCrater3DViewer } from '../features/terrain/GaleCrater3DViewer';
+import { GaleCrater3DViewer, MissionTelemetryData } from '../features/terrain/GaleCrater3DViewer';
 import { generatePlannedRoutes, PlannedRoute, SCIENCE_TARGETS } from '../data/galeScienceData';
 import { 
   Play, 
@@ -24,11 +24,15 @@ import {
   TrendingUp, 
   X,
   AlertTriangle,
-  UserCheck
+  UserCheck,
+  Zap,
+  Activity,
+  HeartPulse,
+  Compass
 } from 'lucide-react';
 
 export const MissionPage: React.FC = () => {
-  const allRoutes = React.useMemo(() => generatePlannedRoutes(), []);
+  const allRoutes = useMemo(() => generatePlannedRoutes(), []);
   const [customPlannedRoute, setCustomPlannedRoute] = useState<PlannedRoute | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<'route-a' | 'route-b' | 'route-c'>('route-c');
 
@@ -50,10 +54,12 @@ export const MissionPage: React.FC = () => {
 
   const selectedRoute = customPlannedRoute || allRoutes.find((r) => r.id === selectedRouteId) || allRoutes[2];
 
-  // Simulation execution state
+  // Simulation & Exploration mode state
   const [isMissionPlaying, setIsMissionPlaying] = useState<boolean>(false);
   const [missionProgress, setMissionProgress] = useState<number>(0.53); // Matches 6.8 km / 12.9 km (53%)
   const [viewMode, setViewMode] = useState<'third-person' | 'first-person' | 'follow-route'>('third-person');
+  const [explorationMode, setExplorationMode] = useState<'route' | 'free'>('route');
+  const [selectedLayer, setSelectedLayer] = useState<string>('surface-imagery');
 
   // Overlays
   const [showRoute, setShowRoute] = useState<boolean>(true);
@@ -61,12 +67,48 @@ export const MissionPage: React.FC = () => {
   const [showSlopeMap, setShowSlopeMap] = useState<boolean>(false);
   const [showScienceTargets, setShowScienceTargets] = useState<boolean>(true);
 
+  // Live telemetry broadcast from GaleCrater3DViewer
+  const [liveTelemetry, setLiveTelemetry] = useState<MissionTelemetryData | null>(null);
+
+  // Astronaut Life-Support Model Simulation (HIDH Baseline)
+  const [oxygenPct, setOxygenPct] = useState<number>(98.4);
+  const [batteryPct, setBatteryPct] = useState<number>(94.2);
+  const [suitPressureKpa, setSuitPressureKpa] = useState<number>(29.6); // 29.6 kPa pure O2 standard EVA
+  const [heartRateBpm, setHeartRateBpm] = useState<number>(76);
+
+  // Life support consumption loop
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const isMoving = liveTelemetry?.isMoving || isMissionPlaying;
+      const isSprinting = liveTelemetry?.isSprinting;
+
+      setOxygenPct((prev) => {
+        const rate = isSprinting ? 0.045 : isMoving ? 0.018 : 0.004;
+        return Math.max(12.0, Number((prev - rate).toFixed(3)));
+      });
+
+      setBatteryPct((prev) => {
+        const rate = isSprinting ? 0.035 : isMoving ? 0.015 : 0.005;
+        return Math.max(8.0, Number((prev - rate).toFixed(3)));
+      });
+
+      setHeartRateBpm(() => {
+        if (isSprinting) return 132 + Math.floor(Math.random() * 6);
+        if (isMoving) return 96 + Math.floor(Math.random() * 6);
+        return 74 + Math.floor(Math.random() * 4);
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [liveTelemetry?.isMoving, liveTelemetry?.isSprinting, isMissionPlaying]);
+
   // Observation Capture Modal
   const [captureModalOpen, setCaptureModalOpen] = useState<boolean>(false);
+  const [activeTargetName, setActiveTargetName] = useState<string>('Pahrump Hills Basal Outcrop');
   const [sampleNote, setSampleNote] = useState<string>('Hematite-bearing bedrock outcrop inspected with hand lens and Raman spectrometer.');
   const [capturedSamples, setCapturedSamples] = useState<string[]>(['SAMPLE-GALE-01', 'SAMPLE-GALE-02']);
 
-  // Simulation loop
+  // Simulation auto-walk loop along route
   useEffect(() => {
     if (!isMissionPlaying) return;
 
@@ -84,13 +126,40 @@ export const MissionPage: React.FC = () => {
     return () => clearInterval(interval);
   }, [isMissionPlaying]);
 
-  const distanceCovered = Number((missionProgress * selectedRoute.distanceKm).toFixed(1));
-  const elevationCurrent = Math.round(-3980 + missionProgress * (-4350 - -3980) + 120);
+  // Active terrain layers dynamically mapped to 3D shaders
+  const activeLayers = useMemo(() => ({
+    'surface-imagery': selectedLayer === 'surface-imagery',
+    'elevation-dem': selectedLayer === 'elevation-dem',
+    'slope': selectedLayer === 'slope' || showSlopeMap,
+    'hillshade': selectedLayer === 'hillshade',
+    'roughness': selectedLayer === 'roughness',
+    'evidence-mask': selectedLayer === 'evidence-mask' || showEvidenceMask,
+    'curiosity-traverse': false,
+  }), [selectedLayer, showSlopeMap, showEvidenceMask]);
+
+  // Telemetry values derived live from character location
+  const currentLat = liveTelemetry ? liveTelemetry.lat : -4.685;
+  const currentLon = liveTelemetry ? liveTelemetry.lon : 137.382;
+  const elevationCurrent = liveTelemetry ? liveTelemetry.elevationM : Math.round(-3980 + missionProgress * (-4350 - -3980) + 120);
+  const currentSlope = liveTelemetry ? liveTelemetry.slopeDeg : 12.4;
+  const currentRoughness = liveTelemetry ? liveTelemetry.roughness : 0.18;
+  const currentEvidenceGrade = liveTelemetry ? liveTelemetry.evidenceGrade : 'Grade 0: HiRISE Stereo (1.0 m/px)';
+  const distanceCovered = liveTelemetry ? liveTelemetry.distanceWalked : Number((missionProgress * selectedRoute.distanceKm).toFixed(1));
+  const currentHeading = liveTelemetry ? liveTelemetry.heading : 32;
+
+  // Temperature & pressure dynamically calculated based on altitude
+  const surfaceTemp = Math.round(-62 - (elevationCurrent + 4000) * 0.005);
+  const atmPressure = Math.round(610 * Math.exp(-elevationCurrent / 11100));
 
   const handleCaptureSample = () => {
     const newId = `SAMPLE-GALE-0${capturedSamples.length + 1}`;
     setCapturedSamples([...capturedSamples, newId]);
     setCaptureModalOpen(false);
+  };
+
+  const handleOpenTargetCapture = (targetName: string) => {
+    setActiveTargetName(targetName);
+    setCaptureModalOpen(true);
   };
 
   return (
@@ -261,6 +330,33 @@ export const MissionPage: React.FC = () => {
               </div>
             </div>
 
+            {/* Exploration Mode Switcher */}
+            <div className="flex flex-col gap-1.5 pt-2 border-t border-[#F5F5F5]">
+              <label className="text-[11px] font-bold text-[#111111]">Navigation Mode</label>
+              <div className="grid grid-cols-2 gap-1.5 bg-[#FAFAFA] p-1 rounded-xl border border-[#EAEAEA]">
+                <button
+                  onClick={() => { setExplorationMode('route'); setShowRoute(true); }}
+                  className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                    explorationMode === 'route'
+                      ? 'bg-[#C94726] text-white shadow-2xs'
+                      : 'text-[#666666] hover:text-[#111111]'
+                  }`}
+                >
+                  Follow Route
+                </button>
+                <button
+                  onClick={() => { setExplorationMode('free'); setShowRoute(false); }}
+                  className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                    explorationMode === 'free'
+                      ? 'bg-[#C94726] text-white shadow-2xs'
+                      : 'text-[#666666] hover:text-[#111111]'
+                  }`}
+                >
+                  Free Explore (WASD)
+                </button>
+              </div>
+            </div>
+
             {/* Overlays */}
             <div className="flex flex-col gap-2 pt-2 border-t border-[#F5F5F5]">
               <span className="text-[11px] font-bold text-[#111111]">Overlays</span>
@@ -272,7 +368,7 @@ export const MissionPage: React.FC = () => {
                 </div>
                 <button
                   onClick={() => setShowRoute(!showRoute)}
-                  className={`w-9 h-5 rounded-full p-0.5 transition-colors duration-200 ${
+                  className={`w-9 h-5 rounded-full p-0.5 transition-colors duration-200 cursor-pointer ${
                     showRoute ? 'bg-[#C94726]' : 'bg-[#E5E5E5]'
                   }`}
                 >
@@ -289,7 +385,7 @@ export const MissionPage: React.FC = () => {
                 </div>
                 <button
                   onClick={() => setShowEvidenceMask(!showEvidenceMask)}
-                  className={`w-9 h-5 rounded-full p-0.5 transition-colors duration-200 ${
+                  className={`w-9 h-5 rounded-full p-0.5 transition-colors duration-200 cursor-pointer ${
                     showEvidenceMask ? 'bg-[#C94726]' : 'bg-[#E5E5E5]'
                   }`}
                 >
@@ -306,7 +402,7 @@ export const MissionPage: React.FC = () => {
                 </div>
                 <button
                   onClick={() => setShowSlopeMap(!showSlopeMap)}
-                  className={`w-9 h-5 rounded-full p-0.5 transition-colors duration-200 ${
+                  className={`w-9 h-5 rounded-full p-0.5 transition-colors duration-200 cursor-pointer ${
                     showSlopeMap ? 'bg-[#C94726]' : 'bg-[#E5E5E5]'
                   }`}
                 >
@@ -323,7 +419,7 @@ export const MissionPage: React.FC = () => {
                 </div>
                 <button
                   onClick={() => setShowScienceTargets(!showScienceTargets)}
-                  className={`w-9 h-5 rounded-full p-0.5 transition-colors duration-200 ${
+                  className={`w-9 h-5 rounded-full p-0.5 transition-colors duration-200 cursor-pointer ${
                     showScienceTargets ? 'bg-[#C94726]' : 'bg-[#E5E5E5]'
                   }`}
                 >
@@ -361,10 +457,7 @@ export const MissionPage: React.FC = () => {
           <div className="flex-1 bg-white rounded-2xl border border-[#EAEAEA] shadow-xs relative overflow-hidden flex flex-col">
             <GaleCrater3DViewer
               mode="mission"
-              activeLayers={{
-                'slope': showSlopeMap,
-                'curiosity-traverse': false,
-              }}
+              activeLayers={activeLayers}
               missionRoute={showRoute ? selectedRoute : null}
               missionProgress={missionProgress}
               viewMode={viewMode}
@@ -372,8 +465,36 @@ export const MissionPage: React.FC = () => {
               showRouteOverlay={showRoute}
               showEvidenceOverlay={showEvidenceMask}
               scienceTargets={showScienceTargets ? SCIENCE_TARGETS : []}
+              onMissionTelemetryUpdate={(data) => setLiveTelemetry(data)}
+              onTargetClick={handleOpenTargetCapture}
               className="w-full h-full"
             />
+
+            {/* Floating Surface Layer Selector */}
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
+              <div className="bg-white/95 backdrop-blur-md rounded-2xl p-1 border border-[#EAEAEA] shadow-md flex items-center gap-1">
+                {[
+                  { id: 'surface-imagery', label: 'Surface Imagery' },
+                  { id: 'elevation-dem', label: 'Elevation DEM' },
+                  { id: 'slope', label: 'Slope Map' },
+                  { id: 'hillshade', label: 'Hillshade' },
+                  { id: 'roughness', label: 'Roughness' },
+                  { id: 'evidence-mask', label: 'Evidence Mask' },
+                ].map((l) => (
+                  <button
+                    key={l.id}
+                    onClick={() => setSelectedLayer(l.id)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                      selectedLayer === l.id
+                        ? 'bg-[#C94726] text-white shadow-2xs'
+                        : 'text-[#666666] hover:text-[#111111] hover:bg-[#FAFAFA]'
+                    }`}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* Bottom Analytics Strip: 4 Cards */}
@@ -425,7 +546,7 @@ export const MissionPage: React.FC = () => {
                     <CheckCircle2 className="w-3 h-3" />
                   </div>
                   <span className="text-[11px] text-[#111111]">
-                    Avg. Slope: <strong className="font-mono">12.4°</strong> (Safe)
+                    Slope: <strong className="font-mono">{currentSlope.toFixed(1)}°</strong> (Nominal)
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -433,7 +554,7 @@ export const MissionPage: React.FC = () => {
                     <CheckCircle2 className="w-3 h-3" />
                   </div>
                   <span className="text-[11px] text-[#111111]">
-                    Max. Slope: <strong className="font-mono">20.1°</strong> (&lt; 25°)
+                    Roughness: <strong className="font-mono">{currentRoughness.toFixed(2)}</strong> (&lt; 0.25)
                   </span>
                 </div>
               </div>
@@ -443,28 +564,23 @@ export const MissionPage: React.FC = () => {
             <div className="bg-white rounded-2xl border border-[#EAEAEA] p-3.5 shadow-xs flex flex-col justify-between">
               <div className="flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#C94726]" />
-                <span className="text-[12px] font-bold text-[#111111]">Evidence Along Route</span>
+                <span className="text-[12px] font-bold text-[#111111]">Current Evidence</span>
               </div>
               <div className="flex flex-col gap-2 pt-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#34A853]" />
+                  <span className="text-[11px] font-bold text-[#111111] line-clamp-1">{currentEvidenceGrade}</span>
+                </div>
                 {/* Horizontal Multi-color Bar */}
                 <div className="w-full h-2 rounded-full overflow-hidden flex bg-[#F0F0F0]">
                   <div className="h-full bg-[#34D399]" style={{ width: '52%' }} title="Grade 0: HiRISE (52%)" />
                   <div className="h-full bg-[#FBBF24]" style={{ width: '37%' }} title="Grade 1: CTX (37%)" />
                   <div className="h-full bg-[#F97316]" style={{ width: '11%' }} title="Grade 2: HRSC (11%)" />
                 </div>
-                <div className="flex items-center justify-between text-[10px] text-[#737373]">
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-[#34D399]" />
-                    G0: 52%
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-[#FBBF24]" />
-                    G1: 37%
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-[#F97316]" />
-                    G2: 11%
-                  </span>
+                <div className="flex items-center justify-between text-[9.5px] text-[#737373]">
+                  <span>G0: 52%</span>
+                  <span>G1: 37%</span>
+                  <span>G2: 11%</span>
                 </div>
               </div>
             </div>
@@ -511,10 +627,26 @@ export const MissionPage: React.FC = () => {
             <div className="flex flex-col gap-2 text-[11px]">
               <div className="flex items-center justify-between">
                 <span className="text-[#737373] flex items-center gap-1.5">
+                  <Compass className="w-3 h-3 text-[#C94726]" />
+                  Coordinates
+                </span>
+                <span className="font-mono font-bold text-[#111111]">{currentLat.toFixed(4)}° S, {currentLon.toFixed(4)}° E</span>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-[#737373] flex items-center gap-1.5">
+                  <Mountain className="w-3 h-3 text-[#C94726]" />
+                  MOLA Elevation
+                </span>
+                <span className="font-mono font-bold text-[#111111]">{elevationCurrent} m</span>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-[#737373] flex items-center gap-1.5">
                   <Thermometer className="w-3 h-3 text-[#C94726]" />
                   Surface Temp.
                 </span>
-                <span className="font-mono font-bold text-[#111111]">~ -62 °C</span>
+                <span className="font-mono font-bold text-[#111111]">~ {surfaceTemp} °C</span>
               </div>
 
               <div className="flex items-center justify-between">
@@ -522,7 +654,7 @@ export const MissionPage: React.FC = () => {
                   <Gauge className="w-3 h-3 text-[#C94726]" />
                   Atmospheric Pressure
                 </span>
-                <span className="font-mono font-bold text-[#111111]">~ 610 Pa</span>
+                <span className="font-mono font-bold text-[#111111]">~ {atmPressure} Pa</span>
               </div>
 
               <div className="flex items-center justify-between">
@@ -540,88 +672,97 @@ export const MissionPage: React.FC = () => {
                 </span>
                 <span className="font-mono font-bold text-[#111111]">~ 5.4 m/s</span>
               </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-[#737373] flex items-center gap-1.5">
-                  <Crosshair className="w-3 h-3 text-[#C94726]" />
-                  Dust Opacity (τ)
-                </span>
-                <span className="font-mono font-bold text-[#111111]">~ 0.6</span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-[#737373] flex items-center gap-1.5">
-                  <Sun className="w-3 h-3 text-[#C94726]" />
-                  Solar Irradiance
-                </span>
-                <span className="font-mono font-bold text-[#111111]">~ 480 W/m²</span>
-              </div>
             </div>
           </div>
 
-          {/* Card 2: Current Segment */}
-          <div className="bg-white rounded-2xl border border-[#EAEAEA] p-4 shadow-xs flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[13px] font-bold text-[#111111] tracking-tight">Current Segment</h2>
-              <span className="text-[9.5px] font-mono text-[#737373] bg-[#FAFAFA] px-1.5 py-0.5 rounded border border-[#EAEAEA]">
-                [MEASURED / SIMULATED]
+          {/* Card 2: Life Support Systems (HIDH Model) */}
+          <div className="bg-white rounded-2xl border border-[#EAEAEA] p-4 shadow-xs flex flex-col gap-3">
+            <div className="flex items-center justify-between border-b border-[#F0F0F0] pb-2">
+              <div className="flex items-center gap-2">
+                <Activity className="w-3.5 h-3.5 text-[#C94726]" />
+                <h2 className="text-[13px] font-bold text-[#111111] tracking-tight">Life Support</h2>
+              </div>
+              <span className="text-[9px] font-mono text-[#737373] bg-[#FAFAFA] px-1.5 py-0.5 rounded border border-[#EAEAEA]">
+                [SIMULATED HIDH MODEL]
               </span>
             </div>
 
-            {/* Profile Mini SVG */}
-            <div className="relative w-full h-16 flex items-end">
-              <svg className="w-full h-full overflow-visible" viewBox="0 0 300 60" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="segGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#C94726" stopOpacity="0.4" />
-                    <stop offset="100%" stopColor="#C94726" stopOpacity="0.02" />
-                  </linearGradient>
-                </defs>
-                <path d="M 0 52 Q 60 48 120 40 T 220 22 T 300 12 L 300 60 L 0 60 Z" fill="url(#segGrad)" />
-                <path d="M 0 52 Q 60 48 120 40 T 220 22 T 300 12" fill="none" stroke="#C94726" strokeWidth="2" />
-                <circle
-                  cx={Math.max(10, Math.min(290, missionProgress * 300))}
-                  cy={52 - missionProgress * 40}
-                  r="4"
-                  fill="#C94726"
-                  stroke="#FFFFFF"
-                  strokeWidth="2"
+            {/* Oxygen Gauge */}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-[#666666] font-medium flex items-center gap-1">
+                  <Wind className="w-3 h-3 text-[#34A853]" />
+                  O2 Reserve
+                </span>
+                <span className="font-mono font-bold text-[#111111]">{oxygenPct.toFixed(1)}%</span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-[#F0F0F0] overflow-hidden">
+                <div 
+                  className={`h-full rounded-full transition-all duration-300 ${oxygenPct > 50 ? 'bg-[#34A853]' : oxygenPct > 25 ? 'bg-[#FBBF24]' : 'bg-[#EF4444]'}`} 
+                  style={{ width: `${oxygenPct}%` }}
                 />
-              </svg>
+              </div>
             </div>
 
-            {/* Metrics */}
-            <div className="grid grid-cols-3 gap-1 pt-2 border-t border-[#F0F0F0] text-center">
-              <div>
-                <span className="text-[13px] font-black font-mono text-[#111111]">{distanceCovered} km</span>
-                <span className="block text-[9px] text-[#737373]">Covered</span>
+            {/* Suit Battery Gauge */}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-[#666666] font-medium flex items-center gap-1">
+                  <Zap className="w-3 h-3 text-[#F59E0B]" />
+                  Suit Battery
+                </span>
+                <span className="font-mono font-bold text-[#111111]">{batteryPct.toFixed(1)}%</span>
               </div>
-              <div>
-                <span className="text-[13px] font-black font-mono text-[#111111]">+278 m</span>
-                <span className="block text-[9px] text-[#737373]">Gain</span>
+              <div className="w-full h-2 rounded-full bg-[#F0F0F0] overflow-hidden">
+                <div 
+                  className={`h-full rounded-full transition-all duration-300 ${batteryPct > 40 ? 'bg-[#F59E0B]' : 'bg-[#EF4444]'}`} 
+                  style={{ width: `${batteryPct}%` }}
+                />
               </div>
-              <div>
-                <span className="text-[13px] font-black font-mono text-[#111111]">12.4°</span>
-                <span className="block text-[9px] text-[#737373]">Avg. Slope</span>
+            </div>
+
+            {/* Suit Pressure & Heart Rate */}
+            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#F5F5F5] text-center">
+              <div className="bg-[#FAFAFA] p-2 rounded-xl border border-[#EAEAEA]">
+                <span className="text-[9.5px] text-[#737373] block">Suit Pure O2</span>
+                <span className="text-[12px] font-bold font-mono text-[#111111]">{suitPressureKpa} kPa</span>
+              </div>
+              <div className="bg-[#FAFAFA] p-2 rounded-xl border border-[#EAEAEA]">
+                <span className="text-[9.5px] text-[#737373] block flex items-center justify-center gap-1">
+                  <HeartPulse className="w-2.5 h-2.5 text-[#C94726]" />
+                  Heart Rate
+                </span>
+                <span className="text-[12px] font-bold font-mono text-[#111111]">{heartRateBpm} bpm</span>
               </div>
             </div>
           </div>
 
           {/* Card 3: Next Target */}
-          <div className="bg-white rounded-2xl border border-[#EAEAEA] p-4 shadow-xs flex-1 flex flex-col justify-between">
+          <div className="bg-white rounded-2xl border border-[#EAEAEA] p-4 shadow-xs flex flex-col justify-between">
             <div className="flex flex-col gap-2.5">
-              <div className="flex items-center gap-2">
-                <Crosshair className="w-3.5 h-3.5 text-[#C94726]" />
-                <h2 className="text-[13px] font-bold text-[#111111] tracking-tight">Next Target</h2>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Crosshair className="w-3.5 h-3.5 text-[#C94726]" />
+                  <h2 className="text-[13px] font-bold text-[#111111] tracking-tight">Active Target</h2>
+                </div>
+                {liveTelemetry?.nearestTarget && (
+                  <span className="text-[9.5px] font-bold text-[#34A853] bg-[#E6F4EA] px-2 py-0.5 rounded-full animate-pulse">
+                    In Range (&lt; 2 km)
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-2.5 p-2 rounded-xl bg-[#FAFAFA] border border-[#EAEAEA]">
                 <div className="w-12 h-10 rounded-lg overflow-hidden shrink-0 border border-[#EAEAEA]">
-                  <img src="/images/gale-crater-aerial.png" alt="Pahrump Hills" className="w-full h-full object-cover" />
+                  <img src="/images/gale-crater-aerial.png" alt="Science Target" className="w-full h-full object-cover" />
                 </div>
                 <div className="flex flex-col min-w-0">
-                  <span className="text-[12px] font-bold text-[#111111] truncate">Pahrump Hills</span>
-                  <span className="text-[9.5px] text-[#737373] font-mono">Sol ~ 2,979 • ~ 2.1 km ahead</span>
+                  <span className="text-[12px] font-bold text-[#111111] truncate">
+                    {liveTelemetry?.nearestTarget ? liveTelemetry.nearestTarget.name : activeTargetName}
+                  </span>
+                  <span className="text-[9.5px] text-[#737373] font-mono">
+                    {liveTelemetry?.nearestTarget ? `Sol ${liveTelemetry.nearestTarget.sol} • Verified Outcrop` : 'Sol ~ 2,979 • Outcrop Ahead'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -632,7 +773,7 @@ export const MissionPage: React.FC = () => {
                 className="w-full py-2.5 px-3 rounded-xl border border-[#C94726] text-[#C94726] hover:bg-[#FDF2EE] text-[12px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Camera className="w-3.5 h-3.5" />
-                Capture Observation
+                Capture Field Observation
               </button>
             </div>
           </div>
@@ -660,9 +801,16 @@ export const MissionPage: React.FC = () => {
 
             <div className="flex flex-col gap-3 text-[12px]">
               <div>
-                <label className="text-[11px] font-bold text-[#111111]">Current Location</label>
+                <label className="text-[11px] font-bold text-[#111111]">Target Feature</label>
+                <div className="p-2.5 rounded-xl bg-[#FAFAFA] border border-[#EAEAEA] font-semibold text-[12px] text-[#111111]">
+                  {activeTargetName}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-[#111111]">Surface Coordinates & Telemetry</label>
                 <div className="p-2.5 rounded-xl bg-[#FAFAFA] border border-[#EAEAEA] font-mono text-[11px] text-[#111111]">
-                  Lat: -4.685° S | Lon: 137.382° E | Elevation: {elevationCurrent} m
+                  Lat: {currentLat.toFixed(4)}° S | Lon: {currentLon.toFixed(4)}° E | Elevation: {elevationCurrent} m | Local Slope: {currentSlope.toFixed(1)}°
                 </div>
               </div>
 
