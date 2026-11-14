@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Compass, ZoomIn, ZoomOut, RotateCcw, Maximize2, Minimize2, Copy, Check, ExternalLink } from 'lucide-react';
 import { Destination, DESTINATIONS } from '../../data/destinations';
 import {
-  createSurfaceTexture,
   createElevationTexture,
   createSlopeTexture,
   createHillshadeTexture,
@@ -57,7 +57,8 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const marsPivotRef = useRef<THREE.Group | null>(null);
   const marsMeshRef = useRef<THREE.Mesh | null>(null);
-  const texturesRef = useRef<{ [key: string]: THREE.CanvasTexture }>({});
+  const originalTextureRef = useRef<THREE.Texture | null>(null);
+  const scientificTexturesRef = useRef<{ [key: string]: THREE.CanvasTexture }>({});
 
   // Animation and camera target state
   const isDraggingRef = useRef(false);
@@ -69,11 +70,10 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
   const targetDistanceRef = useRef(7.2);
   const currentDistanceRef = useRef(7.2);
 
-  const marsRadius = 2.65;
+  const marsRadius = 2.68;
 
   // Convert planetary coordinates (lat, lon) to 3D sphere point
   const latLonToVector3 = useCallback((lat: number, lon: number, radius = marsRadius): THREE.Vector3 => {
-    // lat: -90 to +90, lon: 0 to 360 (East longitude)
     const phi = THREE.MathUtils.degToRad(lat);
     const theta = THREE.MathUtils.degToRad(lon - 180);
     const x = radius * Math.cos(phi) * Math.sin(theta);
@@ -93,8 +93,6 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
 
   // Compute rotation angle to center target destination
   const centerDestination = useCallback((dest: Destination) => {
-    // To bring (lat, lon) facing straight out (+Z towards camera):
-    // lon - 180 aligns with theta.
     const targetY = -THREE.MathUtils.degToRad(dest.lon - 180);
     const targetX = THREE.MathUtils.degToRad(dest.lat);
     targetRotationYRef.current = targetY;
@@ -121,7 +119,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
     const container = containerRef.current;
     if (!container) return;
 
-    let width = container.clientWidth || 800;
+    let width = container.clientWidth || 700;
     let height = container.clientHeight || 700;
 
     const scene = new THREE.Scene();
@@ -139,7 +137,8 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.25;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
@@ -150,9 +149,8 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
     scene.add(marsPivot);
     marsPivotRef.current = marsPivot;
 
-    // Generate and cache procedural textures
-    texturesRef.current = {
-      'surface-imagery': createSurfaceTexture(2048, 1024),
+    // Pre-cache scientific layer textures for overlays
+    scientificTexturesRef.current = {
       'elevation-dem': createElevationTexture(2048, 1024),
       'slope': createSlopeTexture(2048, 1024),
       'hillshade': createHillshadeTexture(2048, 1024),
@@ -160,16 +158,52 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
       'terrain-evidence-mask': createEvidenceMaskTexture(2048, 1024),
     };
 
-    // Sphere Geometry & Material
-    const sphereGeo = new THREE.SphereGeometry(marsRadius, 128, 128);
-    const marsMat = new THREE.MeshStandardMaterial({
-      map: texturesRef.current['surface-imagery'],
-      roughness: 0.88,
-      metalness: 0.05,
-    });
-    const marsMesh = new THREE.Mesh(sphereGeo, marsMat);
-    marsPivot.add(marsMesh);
-    marsMeshRef.current = marsMesh;
+    // Load authentic NASA 3D Mars model (`assets/mars/24881_Mars_1_6792.glb`)
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(
+      '/models/mars-globe.glb',
+      (gltf) => {
+        const marsModel = gltf.scene;
+
+        marsModel.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            marsMeshRef.current = mesh;
+            if (mesh.material) {
+              const mat = mesh.material as THREE.MeshStandardMaterial;
+              if (mat.map) {
+                mat.map.colorSpace = THREE.SRGBColorSpace;
+                mat.map.needsUpdate = true;
+                originalTextureRef.current = mat.map;
+              }
+              if (mat.normalMap) {
+                mat.normalScale = new THREE.Vector2(1.5, 1.5);
+                mat.normalMap.needsUpdate = true;
+              }
+              mat.roughness = 0.85;
+              mat.metalness = 0.04;
+              mat.needsUpdate = true;
+            }
+          }
+        });
+
+        // Compute bounding box and scale to marsRadius
+        const box = new THREE.Box3().setFromObject(marsModel);
+        const sphere = new THREE.Sphere();
+        box.getBoundingSphere(sphere);
+        if (sphere.radius > 0) {
+          const scale = marsRadius / sphere.radius;
+          marsModel.scale.set(scale, scale, scale);
+          marsModel.position.set(-sphere.center.x * scale, -sphere.center.y * scale, -sphere.center.z * scale);
+        }
+
+        marsPivot.add(marsModel);
+      },
+      undefined,
+      (err) => {
+        console.error('Error loading authentic NASA Mars model:', err);
+      }
+    );
 
     // Orbital Grids & Rings
     // 1. Subtle Equatorial Ring
@@ -183,7 +217,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
     const equatorMat = new THREE.LineBasicMaterial({
       color: 0xE36B45,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.3,
       linewidth: 1,
     });
     const equatorLine = new THREE.Line(equatorGeo, equatorMat);
@@ -192,7 +226,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
     // 2. Polar Orbit Guide Ring (MRO orbit simulation)
     const orbitRingGeo = new THREE.BufferGeometry();
     const orbitPts: THREE.Vector3[] = [];
-    const orbitRadius = marsRadius * 1.38;
+    const orbitRadius = marsRadius * 1.36;
     for (let i = 0; i <= 160; i++) {
       const angle = (i / 160) * Math.PI * 2;
       orbitPts.push(new THREE.Vector3(0, Math.sin(angle) * orbitRadius, Math.cos(angle) * orbitRadius));
@@ -207,24 +241,22 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
     });
     const orbitLine = new THREE.Line(orbitRingGeo, orbitRingMat);
     orbitLine.computeLineDistances();
-    // Tilt orbital ring slightly
     orbitLine.rotation.y = THREE.MathUtils.degToRad(35);
     orbitLine.rotation.z = THREE.MathUtils.degToRad(15);
     scene.add(orbitLine);
 
     // Lights
-    const ambientLight = new THREE.AmbientLight(0xFFFFFF, 1.2);
+    const ambientLight = new THREE.AmbientLight(0xFFFFFF, 1.3);
     scene.add(ambientLight);
 
-    const sunLight = new THREE.DirectionalLight(0xFFF5EA, 2.0);
+    const sunLight = new THREE.DirectionalLight(0xFFF5EA, 2.2);
     sunLight.position.set(10, 5, 12);
     scene.add(sunLight);
 
-    const rimLight = new THREE.DirectionalLight(0xFCE9E1, 0.8);
+    const rimLight = new THREE.DirectionalLight(0xFCE9E1, 0.85);
     rimLight.position.set(-12, -4, -6);
     scene.add(rimLight);
 
-    // Initial orientation targeting Gale Crater
     centerDestination(selectedDestination);
 
     // Render loop
@@ -243,7 +275,6 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
           marsPivot.rotation.y += 0.0012;
           targetRotationYRef.current = marsPivot.rotation.y;
         } else {
-          // Smoothly lerp towards target rotation
           marsPivot.rotation.y += (targetRotationYRef.current - marsPivot.rotation.y) * 0.06;
           marsPivot.rotation.x += (targetRotationXRef.current - marsPivot.rotation.x) * 0.06;
         }
@@ -257,7 +288,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
         const localPos = latLonToVector3(dest.lat, dest.lon);
         const worldPos = localPos.clone().applyMatrix4(marsMatrix);
 
-        // Check front-face visibility: normal dot product with vector to camera
+        // Check front-face visibility
         const normal = worldPos.clone().normalize();
         const toCamera = camera.position.clone().sub(worldPos).normalize();
         const isFacingCamera = normal.dot(toCamera) > 0.05;
@@ -283,10 +314,9 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
 
     animate();
 
-    // Window resize handler
     const handleResize = () => {
       if (!container) return;
-      width = container.clientWidth || 800;
+      width = container.clientWidth || 700;
       height = container.clientHeight || 700;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
@@ -302,42 +332,38 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
         container.removeChild(renderer.domElement);
       }
       renderer.dispose();
-      sphereGeo.dispose();
-      marsMat.dispose();
+      equatorGeo.dispose();
+      equatorMat.dispose();
+      orbitRingGeo.dispose();
+      orbitRingMat.dispose();
     };
   }, [latLonToVector3, centerDestination, selectedDestination, marsRadius]);
 
   // Update globe material whenever activeLayers change
   useEffect(() => {
-    if (!marsMeshRef.current || !texturesRef.current) return;
+    if (!marsMeshRef.current) return;
+    const mat = marsMeshRef.current.material as THREE.MeshStandardMaterial;
+    if (!mat) return;
 
-    // Priority ordering of scientific layers:
-    // 1. Terrain Evidence Mask
-    // 2. Slope
-    // 3. Elevation (DEM)
-    // 4. Terrain Roughness
-    // 5. Hillshade
-    // 6. Surface Imagery (default)
-    let selectedTextureKey = 'surface-imagery';
-
-    if (activeLayers['terrain-evidence-mask']) {
-      selectedTextureKey = 'terrain-evidence-mask';
-    } else if (activeLayers['slope']) {
-      selectedTextureKey = 'slope';
-    } else if (activeLayers['elevation-dem']) {
-      selectedTextureKey = 'elevation-dem';
-    } else if (activeLayers['terrain-roughness']) {
-      selectedTextureKey = 'terrain-roughness';
-    } else if (activeLayers['hillshade']) {
-      selectedTextureKey = 'hillshade';
-    } else if (activeLayers['surface-imagery']) {
-      selectedTextureKey = 'surface-imagery';
-    }
-
-    const targetTexture = texturesRef.current[selectedTextureKey];
-    if (targetTexture) {
-      const mat = marsMeshRef.current.material as THREE.MeshStandardMaterial;
-      mat.map = targetTexture;
+    // Check if any scientific layer is active
+    if (activeLayers['terrain-evidence-mask'] && scientificTexturesRef.current['terrain-evidence-mask']) {
+      mat.map = scientificTexturesRef.current['terrain-evidence-mask'];
+      mat.needsUpdate = true;
+    } else if (activeLayers['slope'] && scientificTexturesRef.current['slope']) {
+      mat.map = scientificTexturesRef.current['slope'];
+      mat.needsUpdate = true;
+    } else if (activeLayers['elevation-dem'] && scientificTexturesRef.current['elevation-dem']) {
+      mat.map = scientificTexturesRef.current['elevation-dem'];
+      mat.needsUpdate = true;
+    } else if (activeLayers['terrain-roughness'] && scientificTexturesRef.current['terrain-roughness']) {
+      mat.map = scientificTexturesRef.current['terrain-roughness'];
+      mat.needsUpdate = true;
+    } else if (activeLayers['hillshade'] && scientificTexturesRef.current['hillshade']) {
+      mat.map = scientificTexturesRef.current['hillshade'];
+      mat.needsUpdate = true;
+    } else if (originalTextureRef.current) {
+      // Revert to authentic NASA diffuse surface texture
+      mat.map = originalTextureRef.current;
       mat.needsUpdate = true;
     }
   }, [activeLayers]);
@@ -356,7 +382,6 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
     const deltaX = e.clientX - previousMousePositionRef.current.x;
     const deltaY = e.clientY - previousMousePositionRef.current.y;
 
-    // Apply rotation
     marsPivotRef.current.rotation.y += deltaX * 0.005;
     marsPivotRef.current.rotation.x = Math.max(
       -Math.PI / 2.5,
@@ -373,14 +398,12 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
   const handleMouseUp = (e: React.MouseEvent) => {
     isDraggingRef.current = false;
 
-    // Check if this was a click rather than a drag
     const moveDist = Math.hypot(
       e.clientX - mouseDownPositionRef.current.x,
       e.clientY - mouseDownPositionRef.current.y
     );
 
     if (moveDist < 5 && containerRef.current && cameraRef.current && marsMeshRef.current) {
-      // Perform Raycast to inspect planetary coordinate point
       const rect = containerRef.current.getBoundingClientRect();
       const mouse = new THREE.Vector2(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -393,18 +416,15 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
 
       if (intersects.length > 0) {
         const hit = intersects[0];
-        // Convert world hit point to local sphere coordinates
         const localPoint = marsMeshRef.current.worldToLocal(hit.point.clone());
         const { lat, lon } = vector3ToLatLon(localPoint);
 
-        // Compute scientific properties based on location
         let elevation = -2500;
         let slope = 3.8;
         let roughness = 'Smooth Regolith (Low TRI)';
         let evidenceGrade = 'Grade 3: MOLA Interpolated (~463 m/px)';
         let nearestFeature = 'Martian Surface Plain';
 
-        // Check proximity to key features
         const distToGale = Math.hypot(lat - (-5.4), lon - 137.8);
         const distToOlympus = Math.hypot(lat - 18.65, lon - 226.2);
         const distToVM = Math.hypot(lat - (-13.9), lon - 300.8);
@@ -509,7 +529,6 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
     }
   };
 
-  // Copy inspected coordinates
   const handleCopyCoords = (coordsText: string) => {
     navigator.clipboard.writeText(coordsText);
     setCopiedCoords(true);
@@ -554,18 +573,15 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
             {isSelected ? (
               // Selected Gale Crater / Active Destination Marker
               <div className="relative flex flex-col items-center">
-                {/* Concentric Pulsing Rings */}
                 <div className="relative w-8 h-8 flex items-center justify-center">
                   <span className="absolute w-8 h-8 rounded-full bg-[#C94726]/20 animate-ping" />
                   <span className="absolute w-5 h-5 rounded-full border-2 border-[#C94726] bg-white/90" />
                   <span className="relative w-2.5 h-2.5 rounded-full bg-[#C94726]" />
                 </div>
 
-                {/* Thin leader line */}
                 <div className="w-[1px] h-4 bg-[#C94726]" />
 
-                {/* Floating Destination Label Pill */}
-                <div className="bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-[#EAEAEA] shadow-md flex items-center gap-2 -mt-0.5">
+                <div className="bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-full border border-[#EAEAEA] shadow-md flex items-center gap-2 -mt-0.5">
                   <span className="w-2 h-2 rounded-full bg-[#C94726]" />
                   <span className="text-[12px] font-semibold text-[#111111] whitespace-nowrap">
                     {dest.displayName}
@@ -576,7 +592,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
                 </div>
               </div>
             ) : (
-              // Secondary Destinations (Olympus Mons, Valles Marineris, Jezero Crater)
+              // Secondary Destinations
               <div className="relative flex items-center gap-2 bg-white/90 hover:bg-white backdrop-blur-sm px-2.5 py-1 rounded-full border border-[#EAEAEA] shadow-sm transition-all duration-200 hover:scale-105 hover:border-[#C94726]">
                 <div className="w-2 h-2 rounded-full bg-[#737373] group-hover:bg-[#C94726] transition-colors" />
                 <span className="text-[11px] font-medium text-[#333333] group-hover:text-[#111111] whitespace-nowrap">
@@ -600,7 +616,7 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
           className="bg-white/98 backdrop-blur-md w-72 rounded-2xl border border-[#EAEAEA] shadow-xl p-4 animate-in fade-in zoom-in-95 duration-200"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-[#F0F0F0]">
+          <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#F0F0F0]">
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#C94726]" />
               <span className="text-[12px] font-bold uppercase tracking-wider text-[#111111]">
@@ -663,92 +679,91 @@ export const ExploreMarsGlobe: React.FC<ExploreMarsGlobeProps> = ({
         </div>
       )}
 
-      {/* Vertical Map Toolbar (Top-Right of Globe Viewport) */}
+      {/* Vertical Map Toolbar */}
       <div 
-        className="absolute top-6 right-6 z-30 flex flex-col gap-2 pointer-events-auto"
+        className="absolute top-5 right-5 z-30 flex flex-col gap-2 pointer-events-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={handleResetNorth}
-          className="w-10 h-10 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-sm flex items-center justify-center transition-all duration-200 hover:shadow"
+          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-sm flex items-center justify-center transition-all duration-200"
           title="Reset North Orientation"
           aria-label="Reset North"
         >
-          <Compass className="w-5 h-5" />
+          <Compass className="w-4 h-4" />
         </button>
 
         <button
           onClick={handleZoomIn}
-          className="w-10 h-10 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-sm flex items-center justify-center transition-all duration-200 hover:shadow text-lg font-bold"
+          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-sm flex items-center justify-center transition-all duration-200"
           title="Zoom In"
           aria-label="Zoom In"
         >
-          <ZoomIn className="w-5 h-5" />
+          <ZoomIn className="w-4 h-4" />
         </button>
 
         <button
           onClick={handleZoomOut}
-          className="w-10 h-10 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-sm flex items-center justify-center transition-all duration-200 hover:shadow text-lg font-bold"
+          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-sm flex items-center justify-center transition-all duration-200"
           title="Zoom Out"
           aria-label="Zoom Out"
         >
-          <ZoomOut className="w-5 h-5" />
+          <ZoomOut className="w-4 h-4" />
         </button>
 
         <button
           onClick={handleRecenter}
-          className="w-10 h-10 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-sm flex items-center justify-center transition-all duration-200 hover:shadow"
+          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-sm flex items-center justify-center transition-all duration-200"
           title="Recenter on Destination"
           aria-label="Recenter"
         >
-          <RotateCcw className="w-4 h-4" />
+          <RotateCcw className="w-3.5 h-3.5" />
         </button>
 
         <button
           onClick={handleToggleFullscreen}
-          className="w-10 h-10 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-sm flex items-center justify-center transition-all duration-200 hover:shadow"
+          className="w-9 h-9 bg-white/95 hover:bg-white text-[#333333] hover:text-[#C94726] rounded-xl border border-[#EAEAEA] shadow-sm flex items-center justify-center transition-all duration-200"
           title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
           aria-label="Toggle Fullscreen"
         >
-          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
         </button>
       </div>
 
       {/* Floating Bottom-Left NASA Mission Data Badge */}
       <div 
-        className="absolute bottom-6 left-6 z-30 pointer-events-auto"
+        className="absolute bottom-5 left-5 z-30 pointer-events-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={() => setNasaModalOpen(true)}
-          className="group flex items-center gap-2.5 bg-white/95 hover:bg-white backdrop-blur-md px-3.5 py-2 rounded-xl border border-[#EAEAEA] shadow-sm transition-all duration-200 hover:shadow hover:border-[#C94726]/40"
+          className="group flex items-center gap-2.5 bg-white/95 hover:bg-white backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#EAEAEA] shadow-sm transition-all duration-200 hover:border-[#C94726]/40"
         >
-          {/* NASA Meatball SVG representation */}
-          <div className="w-6 h-6 rounded-full bg-[#0B3D91] flex items-center justify-center text-[8px] font-black tracking-tighter text-white">
+          <div className="w-5 h-5 rounded-full bg-[#0B3D91] flex items-center justify-center text-[7.5px] font-black text-white">
             NASA
           </div>
           <div className="text-left">
-            <span className="block text-[11px] font-semibold text-[#111111] group-hover:text-[#C94726] transition-colors leading-none">
+            <span className="block text-[10.5px] font-semibold text-[#111111] group-hover:text-[#C94726] transition-colors leading-none">
               NASA Mission Data
             </span>
-            <span className="block text-[10px] text-[#737373] mt-0.5 leading-none">
+            <span className="block text-[9.5px] text-[#737373] mt-0.5 leading-none">
               MRO • MGS • Odyssey • MSL
             </span>
           </div>
         </button>
       </div>
 
-      {/* Dynamic Metric Scale Bar (Bottom-Right of Globe Viewport) */}
+      {/* Dynamic Metric Scale Bar */}
       <div 
-        className="absolute bottom-6 right-6 z-30 pointer-events-auto flex flex-col items-end gap-1 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-[#EAEAEA] shadow-sm"
+        className="absolute bottom-5 right-5 z-30 pointer-events-auto flex flex-col items-end gap-1 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-[#EAEAEA] shadow-sm"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-between w-32 text-[9px] font-mono font-medium text-[#666666]">
+        <div className="flex justify-between w-28 text-[8.5px] font-mono font-medium text-[#666666]">
           <span>0</span>
           <span>{viewMode === 'regional' ? '25' : '1,250'}</span>
           <span>{viewMode === 'regional' ? '50 km' : '2,500 km'}</span>
         </div>
-        <div className="w-32 h-1 bg-[#EAEAEA] rounded-full overflow-hidden flex">
+        <div className="w-28 h-1 bg-[#EAEAEA] rounded-full overflow-hidden flex">
           <div className="w-1/2 h-full bg-[#111111]" />
           <div className="w-1/2 h-full bg-[#C94726]" />
         </div>

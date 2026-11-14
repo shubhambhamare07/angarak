@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { MarsGlobe3D } from '../features/globe/MarsGlobe3D';
+import { ForegroundAstronautRover3D } from '../features/globe/ForegroundAstronautRover3D';
 import { PlanetaryProfile } from '../components/PlanetaryProfile';
 import { FeaturedGaleCard } from '../components/FeaturedGaleCard';
 import { Footer } from '../components/Footer';
@@ -10,10 +11,8 @@ import {
   Layers, 
   Route as RouteIcon, 
   Crosshair, 
-  Compass, 
   ArrowRight,
   ShieldCheck,
-  Activity,
   Mountain,
   Eye,
   CheckCircle2
@@ -23,45 +22,57 @@ export const HomePage: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-white text-[#111111] flex flex-col overflow-x-hidden">
+    <div className="min-h-screen bg-white text-[#111111] flex flex-col overflow-x-hidden antialiased">
       {/* 1. Global Navigation Bar */}
       <Navbar />
 
       {/* 2. Main Hero Viewport (Matching Reference Composition 1672 x 941) */}
-      <main className="relative w-full min-h-[calc(100vh-70px)] lg:min-h-[920px] flex flex-col justify-between overflow-hidden bg-white">
+      <main className="relative w-full min-h-[calc(100vh-70px)] lg:h-[871px] lg:max-h-[871px] flex flex-col justify-between overflow-hidden bg-white">
         
-        {/* Upper Hero Grid: Content, Globe & Profile */}
-        <div className="relative z-10 max-w-[1720px] w-full mx-auto px-6 sm:px-10 lg:px-12 pt-8 sm:pt-12 lg:pt-16 pb-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Layer 1: Background Martian Landscape spanning the lower half */}
+        <div className="absolute bottom-0 left-0 w-full h-[360px] sm:h-[420px] lg:h-[480px] pointer-events-none select-none overflow-hidden z-0">
+          <img 
+            src="/images/martian-landscape-hero.png"
+            alt="Cinematic Martian landscape terrain with regolith and layered mountains"
+            className="w-full h-full object-cover object-bottom"
+          />
+          {/* Top gradient blend fading naturally into the white hero background */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white via-white/30 to-transparent pointer-events-none" />
+        </div>
+
+        {/* Layer 2: Main Upper Content, Globe & Profile Grid */}
+        <div className="relative z-10 max-w-[1720px] w-full mx-auto px-6 sm:px-10 lg:px-14 pt-6 sm:pt-10 lg:pt-12 pb-4 flex-1 flex flex-col justify-between">
+          
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             
             {/* Left Editorial Section (Cols 1 to 5) */}
-            <div className="lg:col-span-5 flex flex-col text-left z-20">
+            <div className="lg:col-span-5 flex flex-col text-left z-20 pt-2">
               
-              {/* Eyebrow Label */}
-              <div className="flex items-center gap-3 mb-5 animate-fadeIn">
-                <span className="w-[34px] h-[3px] bg-[#C94726] rounded-full inline-block" />
-                <span className="font-display font-medium text-[12px] sm:text-[13px] tracking-[0.25em] text-[#111111] uppercase select-none">
+              {/* Eyebrow Label with short orange line */}
+              <div className="flex items-center gap-3 mb-4 select-none">
+                <span className="w-[30px] h-[2.5px] bg-[#C94726] rounded-full inline-block" />
+                <span className="font-display font-medium text-[12px] sm:text-[12.5px] tracking-[0.25em] text-[#111111] uppercase">
                   PLANETARY EXPLORATION INTELLIGENCE
                 </span>
               </div>
 
-              {/* Main Heading */}
-              <h1 className="font-display font-extrabold text-[46px] sm:text-[64px] lg:text-[74px] 2xl:text-[80px] leading-[1.02] tracking-[-0.03em] text-[#111111] mb-6">
+              {/* Main Heading: Exactly Two Lines at target desktop viewport */}
+              <h1 className="font-display font-extrabold text-[52px] sm:text-[66px] lg:text-[74px] 2xl:text-[78px] leading-[1.02] tracking-[-0.035em] text-[#111111] mb-5 max-w-[580px]">
                 A new perspective <br />
                 on <span className="text-[#C94726] font-display italic font-extrabold">Mars.</span>
               </h1>
 
-              {/* Description Copy */}
-              <p className="font-sans font-normal text-[16px] sm:text-[18px] lg:text-[19px] leading-[1.45] text-[#666666] max-w-[540px] mb-8 sm:mb-10">
+              {/* Description Copy: Approx 3 lines */}
+              <p className="font-sans font-normal text-[16px] sm:text-[18.5px] lg:text-[19px] leading-[1.46] text-[#666666] max-w-[550px] mb-7 sm:mb-8">
                 Explore the Martian surface with real NASA mission data, understand terrain uncertainty, and plan evidence-based exploration traverses for future human missions.
               </p>
 
               {/* Dual Action CTAs */}
-              <div className="flex flex-wrap items-center gap-4 sm:gap-5 mb-10 sm:mb-12">
+              <div className="flex flex-wrap items-center gap-4 sm:gap-5 mb-8 sm:mb-9">
                 {/* Primary CTA: Explore Mars */}
                 <Link
                   to="/explore"
-                  className="group relative inline-flex items-center justify-center gap-3 bg-[#C94726] hover:bg-[#B53C1D] text-white text-[16px] sm:text-[17px] font-bold px-8 sm:px-9 py-4 rounded-full shadow-[0_6px_20px_rgba(201,71,38,0.25)] hover:shadow-[0_10px_28px_rgba(201,71,38,0.35)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 select-none"
+                  className="group relative inline-flex items-center justify-center gap-3 bg-[#C94726] hover:bg-[#B53C1D] text-white text-[16px] font-bold px-8 sm:px-9 py-3.5 sm:py-4 rounded-full shadow-[0_6px_20px_rgba(201,71,38,0.22)] hover:shadow-[0_10px_28px_rgba(201,71,38,0.32)] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 select-none"
                 >
                   <Play className="w-4 h-4 fill-current transition-transform duration-200 group-hover:scale-110" />
                   <span>Explore Mars</span>
@@ -70,65 +81,65 @@ export const HomePage: React.FC = () => {
                 {/* Secondary CTA: Plan a Marswalk */}
                 <Link
                   to="/planner"
-                  className="group relative inline-flex items-center justify-center gap-3 bg-white hover:bg-surface-subtle text-[#111111] text-[16px] sm:text-[17px] font-bold px-8 sm:px-9 py-4 rounded-full border border-[#EAEAEA] hover:border-[#C94726] shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 select-none"
+                  className="group relative inline-flex items-center justify-center gap-3 bg-white hover:bg-[#FAFAFA] text-[#111111] text-[16px] font-bold px-8 sm:px-9 py-3.5 sm:py-4 rounded-full border border-[#EAEAEA] hover:border-[#C94726] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 select-none"
                 >
                   <RouteIcon className="w-5 h-5 text-[#C94726] transition-transform duration-200 group-hover:scale-110" />
                   <span>Plan a Marswalk</span>
                 </Link>
               </div>
 
-              {/* Three Product Value Propositions */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2 pb-4 border-t border-[#EAEAEA]/80 max-w-[580px]">
+              {/* Three Product Feature Indicators */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-3 pb-2 border-t border-[#EAEAEA] max-w-[560px]">
                 
-                {/* Value 1: Real NASA Data */}
+                {/* Indicator 1: Real NASA Data */}
                 <Link 
                   to="/data" 
-                  className="group flex items-start gap-3 text-left transition-all hover:-translate-y-0.5"
+                  className="group flex items-start gap-2.5 text-left transition-all hover:-translate-y-0.5"
                 >
                   <div className="mt-0.5 text-[#C94726] group-hover:scale-110 transition-transform flex-shrink-0">
-                    <Layers className="w-5 h-5" />
+                    <Layers className="w-4.5 h-4.5" />
                   </div>
                   <div>
-                    <h2 className="font-display font-bold text-[15px] text-[#111111] leading-tight group-hover:text-mars-accent transition-colors">
+                    <h2 className="font-display font-bold text-[14.5px] text-[#111111] leading-tight group-hover:text-[#C94726] transition-colors">
                       Real NASA Data
                     </h2>
-                    <p className="font-sans text-[12.5px] text-[#858585] leading-tight mt-1">
+                    <p className="font-sans text-[12px] text-[#858585] leading-tight mt-1">
                       Orbital & Rover Missions
                     </p>
                   </div>
                 </Link>
 
-                {/* Value 2: Terrain-Aware */}
+                {/* Indicator 2: Terrain-Aware */}
                 <Link 
                   to="/terrain" 
-                  className="group flex items-start gap-3 text-left transition-all hover:-translate-y-0.5"
+                  className="group flex items-start gap-2.5 text-left transition-all hover:-translate-y-0.5"
                 >
                   <div className="mt-0.5 text-[#C94726] group-hover:scale-110 transition-transform flex-shrink-0">
-                    <RouteIcon className="w-5 h-5" />
+                    <RouteIcon className="w-4.5 h-4.5" />
                   </div>
                   <div>
-                    <h2 className="font-display font-bold text-[15px] text-[#111111] leading-tight group-hover:text-mars-accent transition-colors">
+                    <h2 className="font-display font-bold text-[14.5px] text-[#111111] leading-tight group-hover:text-[#C94726] transition-colors">
                       Terrain-Aware
                     </h2>
-                    <p className="font-sans text-[12.5px] text-[#858585] leading-tight mt-1">
+                    <p className="font-sans text-[12px] text-[#858585] leading-tight mt-1">
                       Evidence-Guided Routes
                     </p>
                   </div>
                 </Link>
 
-                {/* Value 3: Curiosity Validated */}
+                {/* Indicator 3: Curiosity Validated */}
                 <Link 
                   to="/rover-replay" 
-                  className="group flex items-start gap-3 text-left transition-all hover:-translate-y-0.5"
+                  className="group flex items-start gap-2.5 text-left transition-all hover:-translate-y-0.5"
                 >
                   <div className="mt-0.5 text-[#C94726] group-hover:scale-110 transition-transform flex-shrink-0">
-                    <Crosshair className="w-5 h-5" />
+                    <Crosshair className="w-4.5 h-4.5" />
                   </div>
                   <div>
-                    <h2 className="font-display font-bold text-[15px] text-[#111111] leading-tight group-hover:text-mars-accent transition-colors">
+                    <h2 className="font-display font-bold text-[14.5px] text-[#111111] leading-tight group-hover:text-[#C94726] transition-colors">
                       Curiosity Validated
                     </h2>
-                    <p className="font-sans text-[12.5px] text-[#858585] leading-tight mt-1">
+                    <p className="font-sans text-[12px] text-[#858585] leading-tight mt-1">
                       Ground-Truth Replay
                     </p>
                   </div>
@@ -137,36 +148,31 @@ export const HomePage: React.FC = () => {
 
             </div>
 
-            {/* Centre 3D Mars Globe (Cols 6 to 10) */}
-            <div className="lg:col-span-5 h-[420px] sm:h-[540px] lg:h-[620px] 2xl:h-[680px] relative flex items-center justify-center">
+            {/* Central Large 3D Mars Globe (Cols 6 to 10) */}
+            <div className="lg:col-span-5 h-[440px] sm:h-[520px] lg:h-[590px] 2xl:h-[630px] relative flex items-center justify-center">
               <MarsGlobe3D onSelectGaleCrater={() => navigate('/explore')} />
             </div>
 
             {/* Right Mars Profile Column (Cols 11 to 12) */}
-            <div className="hidden lg:block lg:col-span-2 pt-6 pl-4 2xl:pl-8">
+            <div className="hidden lg:block lg:col-span-2 pt-6 pl-2 2xl:pl-6">
               <PlanetaryProfile />
             </div>
 
           </div>
-        </div>
 
-        {/* Lower Foreground Martian Scene & Featured Destination Card */}
-        <div className="relative w-full mt-auto">
-          
-          {/* Panoramic Foreground Backdrop (Rocks, Astronaut, Rover) */}
-          <div className="relative w-full h-[240px] sm:h-[300px] lg:h-[360px] pointer-events-none select-none overflow-hidden">
-            <img 
-              src="/images/foreground-astronaut-rover.png"
-              alt="Astronaut and Mars rover on Gale Crater rocky ridge"
-              className="w-full h-full object-cover object-bottom"
-            />
-            {/* Top gradient blend fading into pure white */}
-            <div className="absolute inset-0 bg-gradient-to-b from-white via-white/40 to-transparent pointer-events-none" />
-          </div>
+          {/* Lower Hero Foreground Layer: Featured Destination Card (Left) & 3D Astronaut + Rover (Right) */}
+          <div className="relative w-full flex items-end justify-between min-h-[150px] mt-2">
+            
+            {/* Featured Gale Crater Card (Lower-Left Foreground) */}
+            <div className="z-30 w-full max-w-[645px]">
+              <FeaturedGaleCard imageSrc="/images/gale-crater-aerial.png" />
+            </div>
 
-          {/* Floating Featured Gale Crater Card (Positioned on the lower-left overlay) */}
-          <div className="absolute left-6 sm:left-10 lg:left-12 bottom-6 sm:bottom-8 lg:bottom-10 z-30">
-            <FeaturedGaleCard imageSrc="/images/gale-crater-aerial.png" />
+            {/* 3D Foreground Astronaut & Rover (Lower-Right Foreground sitting on terrain) */}
+            <div className="hidden lg:block absolute right-0 bottom-[-15px] w-[620px] h-[340px] z-20 pointer-events-none">
+              <ForegroundAstronautRover3D className="w-full h-full" />
+            </div>
+
           </div>
 
         </div>
@@ -181,7 +187,6 @@ export const HomePage: React.FC = () => {
       <section className="w-full py-24 sm:py-32 bg-white border-t border-[#EAEAEA]">
         <div className="max-w-[1720px] mx-auto px-6 sm:px-10 lg:px-12 text-left">
           
-          {/* Section Header */}
           <div className="max-w-2xl mb-16">
             <span className="font-display font-semibold text-[13px] text-[#C94726] uppercase tracking-wider block mb-2">
               Planetary Surface Intelligence
@@ -198,227 +203,131 @@ export const HomePage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             
             {/* Card 1: Explore the Surface */}
-            <Link 
-              to="/explore"
-              className="group bg-[#FAFAFA] hover:bg-white border border-[#EAEAEA] rounded-[24px] p-8 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between"
+            <div 
+              onClick={() => navigate('/explore')}
+              className="group cursor-pointer rounded-[24px] border border-[#EAEAEA] bg-white p-8 shadow-xs hover:shadow-md transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
             >
               <div>
-                <div className="w-12 h-12 rounded-2xl bg-white border border-[#EAEAEA] flex items-center justify-center text-[#C94726] mb-6 shadow-sm group-hover:scale-110 transition-transform">
-                  <Compass className="w-6 h-6" />
+                <div className="w-12 h-12 rounded-2xl bg-[#FAFAFA] border border-[#EAEAEA] flex items-center justify-center text-[#C94726] mb-6 group-hover:scale-110 transition-transform">
+                  <Eye className="w-6 h-6" />
                 </div>
-                <h3 className="font-display font-bold text-[22px] text-[#111111] mb-2 group-hover:text-mars-accent transition-colors">
+                <h3 className="font-display font-bold text-[22px] text-[#111111] mb-3">
                   Explore the Surface
                 </h3>
                 <p className="font-sans text-[15px] text-[#666666] leading-relaxed">
-                  Fly across Gale Crater, Mount Sharp, and the Martian equator with high-resolution MRO orbital imagery and global MOLA baselines.
+                  Navigate high-resolution 3D planetary terrain with genuine orbital data from MRO, Mars Express, and Mars Global Surveyor.
                 </p>
               </div>
-              <div className="pt-8 flex items-center text-[14px] font-semibold text-[#C94726] gap-2">
+              <div className="mt-8 flex items-center gap-2 text-[14px] font-bold text-[#C94726]">
                 <span>Launch Explorer</span>
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </div>
-            </Link>
+            </div>
 
             {/* Card 2: Understand the Terrain */}
-            <Link 
-              to="/terrain"
-              className="group bg-[#FAFAFA] hover:bg-white border border-[#EAEAEA] rounded-[24px] p-8 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between"
+            <div 
+              onClick={() => navigate('/terrain')}
+              className="group cursor-pointer rounded-[24px] border border-[#EAEAEA] bg-white p-8 shadow-xs hover:shadow-md transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
             >
               <div>
-                <div className="w-12 h-12 rounded-2xl bg-white border border-[#EAEAEA] flex items-center justify-center text-[#C94726] mb-6 shadow-sm group-hover:scale-110 transition-transform">
+                <div className="w-12 h-12 rounded-2xl bg-[#FAFAFA] border border-[#EAEAEA] flex items-center justify-center text-[#C94726] mb-6 group-hover:scale-110 transition-transform">
                   <Mountain className="w-6 h-6" />
                 </div>
-                <h3 className="font-display font-bold text-[22px] text-[#111111] mb-2 group-hover:text-mars-accent transition-colors">
+                <h3 className="font-display font-bold text-[22px] text-[#111111] mb-3">
                   Understand the Terrain
                 </h3>
                 <p className="font-sans text-[15px] text-[#666666] leading-relaxed">
-                  Evaluate slope gradients, roughness, and our hallmark Terrain Evidence Mask to distinguish high-confidence HiRISE DTMs from interpolated voids.
+                  Inspect digital elevation models, derived slopes, surface roughness, and data certainty with our Terrain Evidence Mask.
                 </p>
               </div>
-              <div className="pt-8 flex items-center text-[14px] font-semibold text-[#C94726] gap-2">
-                <span>Inspect Terrain Layers</span>
+              <div className="mt-8 flex items-center gap-2 text-[14px] font-bold text-[#C94726]">
+                <span>Inspect Terrain</span>
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </div>
-            </Link>
+            </div>
 
-            {/* Card 3: Discover Science */}
-            <Link 
-              to="/science"
-              className="group bg-[#FAFAFA] hover:bg-white border border-[#EAEAEA] rounded-[24px] p-8 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between"
+            {/* Card 3: Plan with Confidence */}
+            <div 
+              onClick={() => navigate('/planner')}
+              className="group cursor-pointer rounded-[24px] border border-[#EAEAEA] bg-white p-8 shadow-xs hover:shadow-md transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
             >
               <div>
-                <div className="w-12 h-12 rounded-2xl bg-white border border-[#EAEAEA] flex items-center justify-center text-[#C94726] mb-6 shadow-sm group-hover:scale-110 transition-transform">
-                  <Eye className="w-6 h-6" />
+                <div className="w-12 h-12 rounded-2xl bg-[#FAFAFA] border border-[#EAEAEA] flex items-center justify-center text-[#C94726] mb-6 group-hover:scale-110 transition-transform">
+                  <ShieldCheck className="w-6 h-6" />
                 </div>
-                <h3 className="font-display font-bold text-[22px] text-[#111111] mb-2 group-hover:text-mars-accent transition-colors">
-                  Discover Science
+                <h3 className="font-display font-bold text-[22px] text-[#111111] mb-3">
+                  Plan with Confidence
                 </h3>
                 <p className="font-sans text-[15px] text-[#666666] leading-relaxed">
-                  Investigate 128+ verified scientific observation targets, drill holes, and ChemCam rock records discovered by NASA's Curiosity rover.
+                  Compute evidence-aware traverse paths that balance travel distance, slope hazards, and terrain uncertainty.
                 </p>
               </div>
-              <div className="pt-8 flex items-center text-[14px] font-semibold text-[#C94726] gap-2">
-                <span>View Science Directory</span>
+              <div className="mt-8 flex items-center gap-2 text-[14px] font-bold text-[#C94726]">
+                <span>Open Planner</span>
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </div>
-            </Link>
+            </div>
 
           </div>
 
         </div>
       </section>
 
-      {/* Section B: "Plan every step with terrain evidence." */}
-      <section className="w-full py-24 bg-[#FAFAFA] border-t border-[#EAEAEA]">
-        <div className="max-w-[1720px] mx-auto px-6 sm:px-10 lg:px-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center text-left">
-            
-            <div className="lg:col-span-6 space-y-6">
-              <span className="font-display font-semibold text-[13px] text-[#C94726] uppercase tracking-wider block">
-                The Core Innovation
-              </span>
-              <h2 className="font-display font-extrabold text-[36px] sm:text-[46px] text-[#111111] leading-tight">
-                Plan every step with terrain evidence.
-              </h2>
-              <p className="font-sans text-[17px] text-[#666666] leading-relaxed">
-                Most pathfinders treat terrain elevation as 100% certain. On Mars, elevation is a mosaic of sub-meter stereo models and coarse orbital altimetry. ANGARAK incorporates terrain uncertainty directly into its multi-objective cost function:
-              </p>
-              
-              <div className="p-5 rounded-2xl bg-white border border-[#EAEAEA] font-mono text-[14px] sm:text-[15px] text-[#111111] shadow-sm">
-                <span className="text-[#858585] block text-[12px] uppercase font-sans mb-1 font-semibold">Traversal Cost Equation</span>
-                <span className="font-bold text-[#C94726]">C</span> = w<sub>d</sub>·<span className="text-[#111111]">D</span> + w<sub>s</sub>·<span className="text-[#111111]">S</span> + w<sub>h</sub>·<span className="text-[#111111]">H</span> + w<sub>u</sub>·<span className="text-[#C94726] font-bold">U</span>
-              </div>
-
-              <ul className="space-y-3 pt-2 text-[15px] text-[#666666]">
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-                  <span><strong>Grade 0 (HiRISE 1m DTM)</strong>: Full micro-topographic certainty ($U = 0$)</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-                  <span><strong>Grade 1 (CTX ~20m DTM)</strong>: Regional slope certainty ($U = 1$)</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-amber-600 flex-shrink-0" />
-                  <span><strong>Grade 3 (MOLA Global Void)</strong>: Penalizes unmapped blind spots ($U = 8$)</span>
-                </li>
-              </ul>
-
-              <div className="pt-4">
-                <Link
-                  to="/planner"
-                  className="inline-flex items-center gap-2 bg-[#C94726] hover:bg-[#B53C1D] text-white font-bold text-[15px] px-7 py-3.5 rounded-full shadow-md transition-all hover:-translate-y-0.5"
-                >
-                  <span>Launch Mission Planner</span>
-                  <span>→</span>
-                </Link>
-              </div>
-            </div>
-
-            {/* Visual Route Alternatives Representation */}
-            <div className="lg:col-span-6 bg-white p-6 sm:p-8 rounded-[28px] border border-[#EAEAEA] shadow-lg">
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h4 className="font-display font-bold text-[18px] text-[#111111]">Route Alternatives</h4>
-                  <p className="text-[13px] text-[#858585]">Computed over 5 m/px Gale Planning Grid</p>
-                </div>
-                <span className="text-[12px] font-semibold px-3 py-1 bg-[#FAF0EC] text-[#C94726] rounded-full">
-                  Sol 4534 Boxwork Study Area
-                </span>
-              </div>
-
-              {/* Preset Cards Preview */}
-              <div className="space-y-3">
-                <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="w-3.5 h-3.5 rounded-full bg-blue-600" />
-                    <div>
-                      <span className="font-bold text-[15px] text-[#111111] block">Route A — Shortest</span>
-                      <span className="text-[12px] text-[#666666]">12.3 km • Slope 24.8° • 86% Evidence</span>
-                    </div>
-                  </div>
-                  <span className="text-[13px] font-mono text-[#666666]">~5 h 08 min</span>
-                </div>
-
-                <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="w-3.5 h-3.5 rounded-full bg-emerald-600" />
-                    <div>
-                      <span className="font-bold text-[15px] text-[#111111] block">Route B — Lower Slope</span>
-                      <span className="text-[12px] text-[#666666]">13.7 km • Slope 16.2° • 91% Evidence</span>
-                    </div>
-                  </div>
-                  <span className="text-[13px] font-mono text-[#666666]">~5 h 42 min</span>
-                </div>
-
-                <div className="p-4 rounded-xl border border-[#C94726] bg-[#FAF0EC]/60 flex items-center justify-between shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <span className="w-3.5 h-3.5 rounded-full bg-[#C94726]" />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-[15px] text-[#111111]">Route C — Balanced</span>
-                        <span className="text-[11px] font-bold px-2 py-0.5 bg-[#C94726] text-white rounded">Recommended</span>
-                      </div>
-                      <span className="text-[12px] text-[#666666]">12.9 km • Slope 20.1° • 89% Evidence</span>
-                    </div>
-                  </div>
-                  <span className="text-[13px] font-mono text-[#C94726] font-bold">~5 h 27 min</span>
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* Section C: Curiosity Ground-Truth Replay */}
-      <section className="w-full py-24 bg-white border-t border-[#EAEAEA]">
+      {/* Section B: The Scientific Heart — Terrain Evidence Routing Equation */}
+      <section className="w-full py-24 sm:py-32 bg-[#FAFAFA] border-t border-[#EAEAEA]">
         <div className="max-w-[1720px] mx-auto px-6 sm:px-10 lg:px-12 text-left">
-          <div className="max-w-2xl mb-12">
-            <span className="font-display font-semibold text-[13px] text-[#C94726] uppercase tracking-wider block mb-2">
-              Empirical Benchmarking
-            </span>
-            <h2 className="font-display font-extrabold text-[36px] sm:text-[46px] text-[#111111] leading-tight">
-              Built on the legacy of robotic exploration.
-            </h2>
-            <p className="font-sans text-[17px] text-[#666666] mt-4 leading-relaxed">
-              We benchmark our orbital slope calculations and route planners against the authentic, 34.8-kilometer historical traverse of NASA's Curiosity rover across lower Mount Sharp.
-            </p>
+          
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            
+            <div className="lg:col-span-6">
+              <span className="font-display font-semibold text-[13px] text-[#C94726] uppercase tracking-wider block mb-2">
+                Core Innovation
+              </span>
+              <h2 className="font-display font-extrabold text-[36px] sm:text-[46px] text-[#111111] tracking-tight leading-tight mb-6">
+                Evidence-weighted pathfinding across alien topography.
+              </h2>
+              <p className="font-sans text-[17px] text-[#666666] leading-relaxed mb-6">
+                Standard pathfinding algorithms treat all raster pixels equally. ANGARAK introduces an uncertainty penalty based on instrument provenance — steering missions away from unverified terrain voids.
+              </p>
+              <div className="flex items-center gap-4 text-[14px] font-semibold text-[#111111]">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#25865A]" />
+                  <span>HiRISE 0.25m Precision</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#25865A]" />
+                  <span>CTX Morphological Baselines</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Equation Presentation Card */}
+            <div className="lg:col-span-6">
+              <div className="bg-white rounded-3xl p-8 sm:p-10 border border-[#EAEAEA] shadow-sm text-left">
+                <span className="text-[12px] font-mono uppercase tracking-wider text-[#888888] block mb-4">
+                  MATHEMATICAL TRAVERSE COST FORMULATION
+                </span>
+                <div className="py-6 px-4 bg-[#FAFAFA] rounded-2xl border border-[#F0F0F0] text-center my-4 overflow-x-auto">
+                  <div className="font-mono text-[18px] sm:text-[22px] font-bold text-[#111111] tracking-tight">
+                    C(u, v) = w<sub>d</sub>·d + w<sub>s</sub>·S + w<sub>h</sub>·H + w<sub>u</sub>·U
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4 text-[13px] text-[#666666] mt-6">
+                  <div><strong className="text-[#111111]">d:</strong> Surface Distance (m)</div>
+                  <div><strong className="text-[#111111]">S:</strong> Horn Slope Gradient (deg)</div>
+                  <div><strong className="text-[#111111]">H:</strong> Surface Roughness Penalty</div>
+                  <div><strong className="text-[#C94726]">U:</strong> Terrain Evidence Uncertainty</div>
+                </div>
+              </div>
+            </div>
+
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 mb-12">
-            <div className="p-6 rounded-2xl bg-[#FAFAFA] border border-[#EAEAEA]">
-              <span className="text-[13px] text-[#858585] block font-medium">Mission Duration</span>
-              <span className="font-display font-extrabold text-[28px] text-[#111111] mt-1 block">2012 – Present</span>
-            </div>
-            <div className="p-6 rounded-2xl bg-[#FAFAFA] border border-[#EAEAEA]">
-              <span className="text-[13px] text-[#858585] block font-medium">Total Traverse</span>
-              <span className="font-display font-extrabold text-[28px] text-[#C94726] mt-1 block">~ 34.8 km</span>
-            </div>
-            <div className="p-6 rounded-2xl bg-[#FAFAFA] border border-[#EAEAEA]">
-              <span className="text-[13px] text-[#858585] block font-medium">Recorded Sols</span>
-              <span className="font-display font-extrabold text-[28px] text-[#111111] mt-1 block">0 – 4,844</span>
-            </div>
-            <div className="p-6 rounded-2xl bg-[#FAFAFA] border border-[#EAEAEA]">
-              <span className="text-[13px] text-[#858585] block font-medium">Key Waypoints</span>
-              <span className="font-display font-extrabold text-[28px] text-[#111111] mt-1 block">228 Verified</span>
-            </div>
-          </div>
-
-          <Link
-            to="/rover-replay"
-            className="inline-flex items-center gap-2 text-[#C94726] font-bold text-[16px] hover:underline"
-          >
-            <span>Explore Curiosity Rover Replay</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
         </div>
       </section>
 
-      {/* 4. Global Scientific Footer */}
+      {/* Global Scientific Footer */}
       <Footer />
     </div>
   );
 };
-

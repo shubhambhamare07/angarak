@@ -8,8 +8,7 @@ import {
   ChevronDown, 
   ChevronRight, 
   Info, 
-  ExternalLink,
-  X 
+  ExternalLink 
 } from 'lucide-react';
 import { Destination, DESTINATIONS } from '../../data/destinations';
 import { MapLayer, MAP_LAYERS } from '../../data/mapLayers';
@@ -35,42 +34,41 @@ export const ExploreSidebar: React.FC<ExploreSidebarProps> = ({
   const [layersOpen, setLayersOpen] = useState(true);
   const [selectedLayerInfo, setSelectedLayerInfo] = useState<MapLayer | null>(null);
 
-  // Helper thumbnails color / style representation for each layer
   const getLayerThumbnail = (layerId: string) => {
     switch (layerId) {
       case 'surface-imagery':
         return (
-          <div className="w-11 h-8 rounded-lg overflow-hidden border border-[#EAEAEA] bg-gradient-to-br from-[#BD5228] via-[#8F3517] to-[#4A150A] flex items-center justify-center">
-            <span className="text-[8px] font-bold text-white/80">RGB</span>
+          <div className="w-9 h-7 rounded-md overflow-hidden border border-[#EAEAEA] bg-gradient-to-br from-[#BD5228] via-[#8F3517] to-[#4A150A] flex items-center justify-center flex-shrink-0">
+            <span className="text-[7.5px] font-bold text-white/90">RGB</span>
           </div>
         );
       case 'elevation-dem':
         return (
-          <div className="w-11 h-8 rounded-lg overflow-hidden border border-[#EAEAEA] bg-gradient-to-r from-[#1E3A8A] via-[#10B981] via-[#F59E0B] to-[#FFFFFF] flex items-center justify-center shadow-xs">
-            <span className="text-[8px] font-bold text-black/70 bg-white/70 px-1 rounded">DEM</span>
+          <div className="w-9 h-7 rounded-md overflow-hidden border border-[#EAEAEA] bg-gradient-to-r from-[#1E3A8A] via-[#10B981] via-[#F59E0B] to-[#FFFFFF] flex items-center justify-center shadow-2xs flex-shrink-0">
+            <span className="text-[7.5px] font-bold text-black/80 bg-white/70 px-0.5 rounded">DEM</span>
           </div>
         );
       case 'slope':
         return (
-          <div className="w-11 h-8 rounded-lg overflow-hidden border border-[#EAEAEA] bg-gradient-to-r from-[#34D399] via-[#FBBF24] via-[#F97316] to-[#EF4444] flex items-center justify-center shadow-xs">
-            <span className="text-[8px] font-bold text-black/80 bg-white/80 px-1 rounded">deg°</span>
+          <div className="w-9 h-7 rounded-md overflow-hidden border border-[#EAEAEA] bg-gradient-to-r from-[#34D399] via-[#FBBF24] via-[#F97316] to-[#EF4444] flex items-center justify-center shadow-2xs flex-shrink-0">
+            <span className="text-[7.5px] font-bold text-black/80 bg-white/80 px-0.5 rounded">deg°</span>
           </div>
         );
       case 'hillshade':
         return (
-          <div className="w-11 h-8 rounded-lg overflow-hidden border border-[#EAEAEA] bg-gradient-to-br from-[#FFFFFF] via-[#9CA3AF] to-[#1F2937] flex items-center justify-center shadow-xs">
-            <span className="text-[8px] font-bold text-white bg-black/60 px-1 rounded">315°</span>
+          <div className="w-9 h-7 rounded-md overflow-hidden border border-[#EAEAEA] bg-gradient-to-br from-[#FFFFFF] via-[#9CA3AF] to-[#1F2937] flex items-center justify-center shadow-2xs flex-shrink-0">
+            <span className="text-[7.5px] font-bold text-white bg-black/60 px-0.5 rounded">315°</span>
           </div>
         );
       case 'terrain-roughness':
         return (
-          <div className="w-11 h-8 rounded-lg overflow-hidden border border-[#EAEAEA] bg-gradient-to-r from-[#38BDF8] via-[#34D399] via-[#FBBF24] to-[#E11D48] flex items-center justify-center shadow-xs">
-            <span className="text-[8px] font-bold text-black/80 bg-white/80 px-1 rounded">TRI</span>
+          <div className="w-9 h-7 rounded-md overflow-hidden border border-[#EAEAEA] bg-gradient-to-r from-[#38BDF8] via-[#34D399] via-[#FBBF24] to-[#E11D48] flex items-center justify-center shadow-2xs flex-shrink-0">
+            <span className="text-[7.5px] font-bold text-black/80 bg-white/80 px-0.5 rounded">TRI</span>
           </div>
         );
       case 'terrain-evidence-mask':
         return (
-          <div className="w-11 h-8 rounded-lg overflow-hidden border border-[#EAEAEA] grid grid-cols-2 grid-rows-2">
+          <div className="w-9 h-7 rounded-md overflow-hidden border border-[#EAEAEA] grid grid-cols-2 grid-rows-2 flex-shrink-0">
             <div className="bg-[#8B5CF6]" title="Grade 0: HiRISE" />
             <div className="bg-[#10B981]" title="Grade 1: CTX" />
             <div className="bg-[#F59E0B]" title="Grade 2: HRSC" />
@@ -78,108 +76,105 @@ export const ExploreSidebar: React.FC<ExploreSidebarProps> = ({
           </div>
         );
       default:
-        return <div className="w-11 h-8 rounded-lg bg-neutral-200" />;
+        return <div className="w-9 h-7 rounded-md bg-neutral-200 flex-shrink-0" />;
     }
   };
 
   return (
     <>
-      <div className="w-full xl:w-[350px] 2xl:w-[360px] flex flex-col gap-6">
+      <div className="w-full flex flex-col gap-2.5">
         {/* Section Header: Eyebrow, Title, Subtitle */}
         <div>
-          {/* Eyebrow with orange line */}
-          <div className="flex items-center gap-2 mb-2">
-            <span className="w-5 h-[2px] bg-[#C94726] rounded-full" />
-            <span className="text-[11px] font-bold tracking-[0.2em] text-[#C94726] uppercase">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="w-4 h-[2px] bg-[#C94726] rounded-full" />
+            <span className="text-[10.5px] font-bold tracking-[0.2em] text-[#C94726] uppercase">
               EXPLORE MARS
             </span>
           </div>
 
-          {/* Heading */}
-          <h1 className="font-display font-extrabold text-[36px] xl:text-[40px] text-[#111111] leading-[1.08] tracking-tight">
+          <h1 className="font-display font-extrabold text-[30px] xl:text-[34px] text-[#111111] leading-tight tracking-tight">
             Explore Mars
           </h1>
 
-          {/* Description */}
-          <p className="text-[14.5px] text-[#666666] mt-2.5 leading-relaxed max-w-[420px]">
+          <p className="text-[13px] text-[#666666] mt-1 leading-snug max-w-[380px]">
             Navigate the Red Planet with real NASA mission data, explore key regions, and study the terrain in scientific detail.
           </p>
         </div>
 
         {/* Sidebar Controls Card */}
-        <div className="bg-white rounded-[22px] border border-[#EAEAEA] shadow-sm p-4 flex flex-col gap-4">
-          {/* 6.1 View Selector (Segmented Button) */}
-          <div className="grid grid-cols-2 p-1 bg-[#F5F5F7] rounded-[15px] border border-[#EAEAEA]">
+        <div className="bg-white rounded-[20px] border border-[#EAEAEA] shadow-2xs p-3 flex flex-col gap-2.5">
+          {/* View Selector (Segmented Button) */}
+          <div className="grid grid-cols-2 p-0.5 bg-[#F5F5F7] rounded-[12px] border border-[#EAEAEA]">
             <button
               onClick={() => onViewModeChange('global')}
-              className={`flex items-center justify-center gap-2 py-2 px-3 rounded-[12px] text-[13px] font-semibold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-[10px] text-[12px] font-semibold transition-all duration-200 ${
                 viewMode === 'global'
-                  ? 'bg-white text-[#C94726] shadow-sm border border-[#C94726]/30'
+                  ? 'bg-white text-[#C94726] shadow-xs border border-[#C94726]/30'
                   : 'text-[#666666] hover:text-[#111111]'
               }`}
             >
-              <Globe className="w-4 h-4" />
+              <Globe className="w-3.5 h-3.5" />
               <span>Global View</span>
             </button>
 
             <button
               onClick={() => onViewModeChange('regional')}
-              className={`flex items-center justify-center gap-2 py-2 px-3 rounded-[12px] text-[13px] font-semibold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-[10px] text-[12px] font-semibold transition-all duration-200 ${
                 viewMode === 'regional'
-                  ? 'bg-white text-[#C94726] shadow-sm border border-[#C94726]/30'
+                  ? 'bg-white text-[#C94726] shadow-xs border border-[#C94726]/30'
                   : 'text-[#666666] hover:text-[#111111]'
               }`}
             >
-              <Mountain className="w-4 h-4" />
+              <Mountain className="w-3.5 h-3.5" />
               <span>Regional View</span>
             </button>
           </div>
 
-          {/* 7. Destinations Accordion */}
-          <div className="border border-[#EAEAEA] rounded-[18px] overflow-hidden bg-white">
+          {/* Destinations Accordion */}
+          <div className="border border-[#EAEAEA] rounded-[14px] overflow-hidden bg-white">
             <button
               onClick={() => setDestinationsOpen(!destinationsOpen)}
-              className="w-full flex items-center justify-between p-3.5 bg-[#FAFAFA] hover:bg-[#F2F2F2] transition-colors text-left"
+              className="w-full flex items-center justify-between p-2.5 bg-[#FAFAFA] hover:bg-[#F2F2F2] transition-colors text-left"
               aria-expanded={destinationsOpen}
             >
               <div className="flex items-center gap-2 text-[#111111]">
-                <MapPin className="w-4 h-4 text-[#C94726]" />
-                <span className="font-bold text-[14px]">Destinations</span>
-                <span className="text-[11px] font-semibold text-[#888888] bg-white px-2 py-0.5 rounded-full border border-[#EAEAEA]">
+                <MapPin className="w-3.5 h-3.5 text-[#C94726]" />
+                <span className="font-bold text-[13px]">Destinations</span>
+                <span className="text-[10px] font-semibold text-[#888888] bg-white px-1.5 py-0.5 rounded-full border border-[#EAEAEA]">
                   4
                 </span>
               </div>
               {destinationsOpen ? (
-                <ChevronUp className="w-4 h-4 text-[#888888]" />
+                <ChevronUp className="w-3.5 h-3.5 text-[#888888]" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-[#888888]" />
+                <ChevronDown className="w-3.5 h-3.5 text-[#888888]" />
               )}
             </button>
 
             {destinationsOpen && (
-              <div className="p-2 space-y-1 divide-y divide-[#F5F5F5]">
+              <div className="p-1.5 space-y-0.5 divide-y divide-[#F5F5F5]">
                 {DESTINATIONS.map((dest) => {
                   const isSelected = selectedDestination.id === dest.id;
                   return (
                     <button
                       key={dest.id}
                       onClick={() => onSelectDestination(dest)}
-                      className={`w-full flex items-center justify-between p-2.5 rounded-[12px] text-left transition-all duration-200 ${
+                      className={`w-full flex items-center justify-between p-2 rounded-[10px] text-left transition-all duration-200 ${
                         isSelected
                           ? 'bg-[#FCE9E1] text-[#C94726] font-semibold'
                           : 'hover:bg-[#FAFAFA] text-[#333333]'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-2">
                         <span
-                          className={`w-2 h-2 rounded-full ${
+                          className={`w-1.5 h-1.5 rounded-full ${
                             isSelected ? 'bg-[#C94726]' : 'bg-[#CCCCCC]'
                           }`}
                         />
-                        <span className="text-[13px]">{dest.name}</span>
+                        <span className="text-[12px]">{dest.name}</span>
                       </div>
                       <ChevronRight
-                        className={`w-4 h-4 ${
+                        className={`w-3.5 h-3.5 ${
                           isSelected ? 'text-[#C94726]' : 'text-[#CCCCCC]'
                         }`}
                       />
@@ -190,79 +185,74 @@ export const ExploreSidebar: React.FC<ExploreSidebarProps> = ({
             )}
           </div>
 
-          {/* 8. Map Layers Accordion */}
-          <div className="border border-[#EAEAEA] rounded-[18px] overflow-hidden bg-white">
+          {/* Map Layers Accordion */}
+          <div className="border border-[#EAEAEA] rounded-[14px] overflow-hidden bg-white">
             <button
               onClick={() => setLayersOpen(!layersOpen)}
-              className="w-full flex items-center justify-between p-3.5 bg-[#FAFAFA] hover:bg-[#F2F2F2] transition-colors text-left"
+              className="w-full flex items-center justify-between p-2.5 bg-[#FAFAFA] hover:bg-[#F2F2F2] transition-colors text-left"
               aria-expanded={layersOpen}
             >
               <div className="flex items-center gap-2 text-[#111111]">
-                <Layers className="w-4 h-4 text-[#C94726]" />
-                <span className="font-bold text-[14px]">Map Layers</span>
-                <span className="text-[11px] font-semibold text-[#888888] bg-white px-2 py-0.5 rounded-full border border-[#EAEAEA]">
+                <Layers className="w-3.5 h-3.5 text-[#C94726]" />
+                <span className="font-bold text-[13px]">Map Layers</span>
+                <span className="text-[10px] font-semibold text-[#888888] bg-white px-1.5 py-0.5 rounded-full border border-[#EAEAEA]">
                   6
                 </span>
               </div>
               {layersOpen ? (
-                <ChevronUp className="w-4 h-4 text-[#888888]" />
+                <ChevronUp className="w-3.5 h-3.5 text-[#888888]" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-[#888888]" />
+                <ChevronDown className="w-3.5 h-3.5 text-[#888888]" />
               )}
             </button>
 
             {layersOpen && (
-              <div className="p-2 space-y-2">
+              <div className="p-1.5 space-y-1">
                 {MAP_LAYERS.map((layer) => {
                   const isEnabled = !!activeLayers[layer.id];
                   return (
                     <div
                       key={layer.id}
-                      className={`flex items-center justify-between p-2 rounded-[13px] transition-all duration-200 border ${
+                      className={`flex items-center justify-between p-1.5 rounded-[10px] transition-all duration-200 border ${
                         isEnabled
-                          ? 'bg-[#FAFAFA] border-[#EAEAEA] shadow-2xs'
+                          ? 'bg-[#FAFAFA] border-[#EAEAEA]'
                           : 'bg-white border-transparent hover:bg-[#FAFAFA]'
                       }`}
                     >
-                      {/* Layer Thumbnail & Name */}
-                      <div className="flex items-center gap-2.5 flex-1 min-w-0 pr-2">
+                      <div className="flex items-center gap-2 flex-1 min-w-0 pr-1">
                         {getLayerThumbnail(layer.id)}
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[13px] font-medium text-[#111111] truncate">
-                              {layer.name}
-                            </span>
-                          </div>
-                          <span className="text-[10px] text-[#888888] block truncate">
+                          <span className="text-[12px] font-medium text-[#111111] truncate block leading-tight">
+                            {layer.name}
+                          </span>
+                          <span className="text-[9.5px] text-[#888888] block truncate leading-none mt-0.5">
                             {layer.resolution}
                           </span>
                         </div>
                       </div>
 
-                      {/* Right: Info Icon & Real Toggle Switch */}
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => setSelectedLayerInfo(layer)}
                           className="p-1 text-[#888888] hover:text-[#C94726] rounded-full hover:bg-white transition-colors"
                           title="View Layer Provenance"
                           aria-label={`View info for ${layer.name}`}
                         >
-                          <Info className="w-4 h-4" />
+                          <Info className="w-3.5 h-3.5" />
                         </button>
 
-                        {/* Functional Toggle Switch */}
                         <button
                           type="button"
                           role="switch"
                           aria-checked={isEnabled}
                           onClick={() => onToggleLayer(layer.id)}
-                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#C94726] focus:ring-offset-1 ${
+                          className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                             isEnabled ? 'bg-[#C94726]' : 'bg-[#E5E5E5]'
                           }`}
                         >
                           <span
-                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                              isEnabled ? 'translate-x-5' : 'translate-x-0'
+                            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              isEnabled ? 'translate-x-4' : 'translate-x-0'
                             }`}
                           />
                         </button>

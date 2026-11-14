@@ -500,3 +500,4 @@ export const createEvidenceMaskTexture = (width = 2048, height = 1024): THREE.Ca
   texture.wrapT = THREE.ClampToEdgeWrapping;
   return texture;
 };
+

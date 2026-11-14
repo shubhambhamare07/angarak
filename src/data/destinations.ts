@@ -296,3 +296,4 @@ export const DESTINATIONS: Destination[] = [
     ],
   },
 ];
+

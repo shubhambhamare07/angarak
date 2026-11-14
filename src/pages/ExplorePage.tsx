@@ -56,7 +56,7 @@ export const ExplorePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col font-sans text-[#111111] antialiased">
+    <div className="h-screen max-h-screen overflow-hidden bg-white flex flex-col font-sans text-[#111111] antialiased">
       {/* 4. Global Navigation */}
       <Navbar 
         onSelectDestination={(id) => {
@@ -65,14 +65,14 @@ export const ExplorePage: React.FC = () => {
         }} 
       />
 
-      {/* Main Interactive Exploration Workspace */}
-      <main className="flex-1 max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col gap-5">
+      {/* Main Interactive Exploration Workspace — Exactly fits viewport without document scrolling */}
+      <main className="flex-1 h-[calc(100vh-70px)] max-h-[calc(100dvh-70px)] max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col justify-between overflow-hidden">
         
         {/* 3-Column Core Experience: Left Sidebar | Center 3D Mars Globe | Right Detail Panel */}
-        <div className="flex-1 grid grid-cols-1 xl:grid-cols-[360px_1fr_390px] gap-6 items-start min-h-[720px]">
+        <div className="flex-1 grid grid-cols-1 xl:grid-cols-[350px_1fr_360px] gap-4.5 items-stretch min-h-0 overflow-hidden pb-3">
           
           {/* Left Column: Explore Mars Intro & Controls Sidebar */}
-          <div className="w-full order-2 xl:order-1">
+          <div className="w-full overflow-y-auto no-scrollbar order-2 xl:order-1 flex flex-col justify-start">
             <ExploreSidebar
               selectedDestination={selectedDestination}
               onSelectDestination={handleSelectDestination}
@@ -84,7 +84,7 @@ export const ExplorePage: React.FC = () => {
           </div>
 
           {/* Center Column: Dominant 3D Interactive Mars Globe Viewport */}
-          <div className="w-full h-[580px] sm:h-[650px] xl:h-[750px] 2xl:h-[780px] rounded-[26px] overflow-hidden border border-[#EAEAEA] shadow-xs relative order-1 xl:order-2 bg-[#FAFAFA]">
+          <div className="w-full h-full min-h-[460px] rounded-[22px] overflow-hidden border border-[#EAEAEA] shadow-2xs relative order-1 xl:order-2 bg-[#FAFAFA]">
             <ExploreMarsGlobe
               selectedDestination={selectedDestination}
               onSelectDestination={handleSelectDestination}
@@ -96,7 +96,7 @@ export const ExplorePage: React.FC = () => {
           </div>
 
           {/* Right Column: Destination Detail Panel (Gale Crater Card) */}
-          <div className="w-full order-3">
+          <div className="w-full overflow-y-auto no-scrollbar order-3 flex flex-col justify-start">
             <DestinationDetailPanel
               destination={selectedDestination}
               onFlyToDestination={handleFlyToDestination}
@@ -106,7 +106,7 @@ export const ExplorePage: React.FC = () => {
         </div>
 
         {/* Bottom Section: Planetary Geodesy & Telemetry Bar */}
-        <div className="w-full">
+        <div className="w-full flex-shrink-0">
           <BottomPlanetaryBar />
         </div>
       </main>
