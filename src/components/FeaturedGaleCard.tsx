@@ -65,3 +65,4 @@ export const FeaturedGaleCard: React.FC<FeaturedGaleCardProps> = ({
     </div>
   );
 };
+

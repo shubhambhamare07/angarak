@@ -55,3 +55,4 @@ export const PlanetaryProfile: React.FC = () => {
     </aside>
   );
 };
+

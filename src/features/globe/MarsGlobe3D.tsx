@@ -441,3 +441,4 @@ export const MarsGlobe3D: React.FC<MarsGlobe3DProps> = ({
     </div>
   );
 };
+

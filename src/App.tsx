@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { HomePage } from './pages/HomePage';
+import { ExplorePage } from './pages/ExplorePage';
 import { PlaceholderScreen } from './pages/PlaceholderScreen';
 
 export const App: React.FC = () => {
@@ -10,18 +11,8 @@ export const App: React.FC = () => {
         {/* Screen 01: Home (Fully Implemented) */}
         <Route path="/" element={<HomePage />} />
 
-        {/* Screen 02: Explore Mars (Upcoming in Screen-by-Screen Protocol) */}
-        <Route 
-          path="/explore" 
-          element={
-            <PlaceholderScreen 
-              screenNumber="02"
-              title="Explore Mars"
-              route="/explore"
-              description="Navigate the Red Planet with real NASA mission data, explore key regions, and study the terrain in scientific detail."
-            />
-          } 
-        />
+        {/* Screen 02: Explore Mars (Fully Implemented) */}
+        <Route path="/explore" element={<ExplorePage />} />
 
         {/* Screen 03: Terrain Intelligence */}
         <Route 
@@ -106,3 +97,4 @@ export const App: React.FC = () => {
 };
 
 export default App;
+
