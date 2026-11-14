@@ -8,11 +8,11 @@ async function capture() {
   });
   const page = await browser.newPage();
   await page.setViewport({ width: 1672, height: 941, deviceScaleFactor: 1 });
-  
+
   console.log('Navigating to http://localhost:3000/explore?dest=gale-crater ...');
   await page.goto('http://localhost:3000/explore?dest=gale-crater', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await new Promise((r) => setTimeout(r, 4500));
-  
+
   // 1. Capture Global View Centered on Gale Crater with Surface Imagery
   await page.screenshot({ path: 'explore_global_gale_surface.png', fullPage: false });
   console.log('Saved explore_global_gale_surface.png');

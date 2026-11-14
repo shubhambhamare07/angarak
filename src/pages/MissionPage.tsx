@@ -28,9 +28,27 @@ import {
 } from 'lucide-react';
 
 export const MissionPage: React.FC = () => {
-  const allRoutes = generatePlannedRoutes();
+  const allRoutes = React.useMemo(() => generatePlannedRoutes(), []);
+  const [customPlannedRoute, setCustomPlannedRoute] = useState<PlannedRoute | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<'route-a' | 'route-b' | 'route-c'>('route-c');
-  const selectedRoute = allRoutes.find((r) => r.id === selectedRouteId) || allRoutes[2];
+
+  // Check localStorage for active route passed from Mission Planner
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('angarak_active_mission_route');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.route) {
+          setCustomPlannedRoute(parsed.route);
+          if (parsed.route.id) setSelectedRouteId(parsed.route.id);
+        }
+      }
+    } catch (e) {
+      console.warn('Could not read stored mission route', e);
+    }
+  }, []);
+
+  const selectedRoute = customPlannedRoute || allRoutes.find((r) => r.id === selectedRouteId) || allRoutes[2];
 
   // Simulation execution state
   const [isMissionPlaying, setIsMissionPlaying] = useState<boolean>(false);
@@ -684,3 +702,4 @@ export const MissionPage: React.FC = () => {
     </div>
   );
 };
+

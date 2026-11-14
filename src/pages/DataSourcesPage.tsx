@@ -1,1097 +1,860 @@
-import React, { useState } from 'react';
-import { Navbar } from '../components/Navbar';
-import { 
-  Database, 
-  Layers, 
-  Download, 
-  ExternalLink, 
-  CheckCircle2, 
-  Filter, 
-  RotateCcw, 
-  Search, 
-  ChevronRight, 
-  ShieldCheck, 
-  Settings, 
-  X,
-  Code,
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleHelp,
+  Clock3,
+  Copy,
+  Database,
+  FileText,
+  ExternalLink,
+  FileJson,
+  Filter,
+  FolderSearch,
+  HardDrive,
   Image as ImageIcon,
-  Check
+  Layers,
+  MapPin,
+  RotateCcw,
+  Ruler,
+  Search,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
+import { Navbar } from '../components/Navbar';
+import {
+  CatalogFilters,
+  DATA_CATALOG,
+  DataCatalogRecord,
+  EMPTY_CATALOG_FILTERS,
+  filterCatalogRecords,
+  getCatalogMetrics,
+  getCatalogStatusTags,
+  getFacetValues,
+} from '../data/dataCatalog';
 
-interface DatasetItem {
-  id: string;
-  name: string;
-  subtitle: string;
-  mission: 'Orbital' | 'Derived' | 'Curiosity' | 'General';
-  productId: string;
-  resolution: string;
-  size: string;
-  status: 'Verified';
-  image: string;
-  previewType: 'hirise' | 'dem' | 'slope' | 'roughness' | 'traverse' | 'spectral';
-  acquisition: string;
-  region: string;
-  format: string;
-  pdsUrl: string;
-  type: 'imagery' | 'elevation' | 'terrain' | 'observation' | 'traverse';
-  description: string;
-}
+type FacetKey = 'missions' | 'instruments' | 'productTypes' | 'regions' | 'statuses';
+type QuickView = 'all' | 'sources' | 'products' | 'downloaded' | 'processed' | 'integrated';
 
-const DATASETS: DatasetItem[] = [
+const FACET_LABELS: Record<FacetKey, string> = {
+  missions: 'Mission',
+  instruments: 'Instrument',
+  productTypes: 'Data type',
+  regions: 'Region',
+  statuses: 'Verification & processing',
+};
+
+const METHODS = [
   {
-    id: 'hirise-gale',
-    name: 'HiRISE Imagery (Gale Crater)',
-    subtitle: 'High-resolution surface imagery',
-    mission: 'Orbital',
-    productId: 'ESP_012345_1750',
-    resolution: '~ 0.25 m / px',
-    size: '45.2 GB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'hirise',
-    acquisition: 'Mar 15, 2020',
-    region: 'Gale Crater – Mount Sharp',
-    format: 'IMG (ESRI)',
-    pdsUrl: 'https://hirise-pds.lpl.arizona.edu/PDS/RDR/ESP/ORB_012300_012399/ESP_012345_1750/',
-    type: 'imagery',
-    description: 'Orthorectified high-resolution visible-spectrum orbital reflectance imagery captured by the MRO HiRISE camera, registered to Martian reference areoid.',
+    name: 'DEM reprojection and clipping',
+    input: 'USGS Gale DEM product record; raster file unavailable locally.',
+    source: 'USGS Astrogeology product record.',
+    method: 'A reprojection target, clipping bounds and transformation parameters have not been recorded.',
+    parameters: 'Not available.',
+    output: 'None generated in this workspace.',
+    units: 'Coordinate units depend on the source and target CRS.',
+    limitations: 'The source raster and its spatial reference metadata have not been inspected.',
+    status: 'Not executed',
   },
   {
-    id: 'dem-gale',
-    name: 'Digital Elevation Model (DEM)',
-    subtitle: 'Terrain elevation (DTM)',
-    mission: 'Orbital',
-    productId: 'DTEEC_012345_1750',
-    resolution: '~ 1 m / px',
-    size: '12.8 GB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'dem',
-    acquisition: 'Jun 22, 2021',
-    region: 'Gale Crater – Mount Sharp',
-    format: 'GeoTIFF (32-bit float)',
-    pdsUrl: 'https://planetarymaps.usgs.gov/mosaic/Mars/MSL/MSL_Gale_DEM_Mosaic_1m_v3.tif',
-    type: 'elevation',
-    description: 'High-precision photogrammetric stereo elevation model produced by the USGS Astrogeology Science Center for MSL landing and traverse science.',
+    name: 'Elevation interpolation',
+    input: 'No local elevation raster.',
+    source: 'No local input product.',
+    method: 'No interpolation method is selected or implemented in the inspected data pipeline.',
+    parameters: 'Not available.',
+    output: 'None.',
+    units: 'Meters if a future elevation product supports it.',
+    limitations: 'Do not interpret resampled grid spacing as native spatial resolution.',
+    status: 'Not specified',
   },
   {
-    id: 'slope-gale',
-    name: 'Slope Map (Gale Crater)',
-    subtitle: 'Surface slope derived from DEM',
-    mission: 'Derived',
-    productId: 'SLOPE_GALE_V1',
-    resolution: '~ 1 m / px',
-    size: '3.4 GB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'slope',
-    acquisition: 'Aug 10, 2024',
-    region: 'Gale Crater – Mount Sharp',
-    format: 'GeoTIFF (8-bit degree)',
-    pdsUrl: 'https://planetarymaps.usgs.gov/mosaic/Mars/MSL/',
-    type: 'terrain',
-    description: 'Deterministically computed Horn gradient slope raster in degrees, categorizing safe (<15°), cautionary (15°–20°), and hazardous (>20°) terrain.',
+    name: 'Slope',
+    input: 'A verified elevation raster is required; none is downloaded.',
+    source: 'The project data dictionary specifies a Horn 3×3 finite-difference method.',
+    method: 'dz/dx = ((zNE + 2zE + zSE) − (zNW + 2zW + zSW)) / (8Δx); dz/dy uses the corresponding north/south weighted difference. Slope = atan(√((dz/dx)² + (dz/dy)²)).',
+    parameters: 'Cell spacing and source CRS must come from the inspected raster label.',
+    output: 'No slope raster generated.',
+    units: 'Degrees.',
+    limitations: 'The project specification is not evidence that this operation has been run.',
+    status: 'Documented specification only',
   },
   {
-    id: 'roughness-gale',
-    name: 'Terrain Roughness',
-    subtitle: 'Surface roughness (RMS)',
-    mission: 'Derived',
-    productId: 'ROUGH_GALE_V1',
-    resolution: '~ 1 m / px',
-    size: '2.9 GB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'roughness',
-    acquisition: 'Sep 05, 2024',
-    region: 'Gale Crater – Mount Sharp',
-    format: 'GeoTIFF (RMS meters)',
-    pdsUrl: 'https://planetarymaps.usgs.gov/mosaic/Mars/MSL/',
-    type: 'terrain',
-    description: 'Root-mean-square residual elevation deviation over a 3x3 kernel, indicating micro-topographic boulder hazards and rock field density.',
+    name: 'Hillshade',
+    input: 'A georeferenced elevation raster is required; none is downloaded.',
+    source: 'No processing manifest found.',
+    method: 'Illumination algorithm and parameterization have not been verified.',
+    parameters: 'Azimuth, altitude and vertical scaling are not confirmed.',
+    output: 'None.',
+    units: 'Rendered intensity; no physical unit.',
+    limitations: 'No hillshade is included as a verified scientific data product.',
+    status: 'Not executed',
   },
   {
-    id: 'curiosity-traverse',
-    name: 'Curiosity Traverse (Waypoints)',
-    subtitle: 'Rover path and key waypoints',
-    mission: 'Curiosity',
-    productId: 'MSL_TRAVERSE_V3',
-    resolution: '—',
-    size: '86 MB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'traverse',
-    acquisition: 'Updated Sol 4534',
-    region: 'Gale Crater Floor to Peak',
-    format: 'GeoJSON / CSV',
-    pdsUrl: 'https://an.rsl.wustl.edu/msl/',
-    type: 'traverse',
-    description: 'Official NASA JPL rover telemetry localization coordinates from Bradbury Landing (Sol 0) through Boxwork Formation (Sol 4534+).',
+    name: 'Terrain roughness',
+    input: 'A georeferenced elevation raster is required; none is downloaded.',
+    source: 'Project documents mention both RMS residual roughness and terrain ruggedness; a single implemented method is not established.',
+    method: 'No formula is promoted as the implemented ANGARAK calculation.',
+    parameters: 'Kernel size and baseline are not verified.',
+    output: 'None.',
+    units: 'Would depend on the chosen method and elevation units.',
+    limitations: 'Different roughness metrics are not interchangeable.',
+    status: 'Not standardized or executed',
   },
   {
-    id: 'hirise-vera-rubin',
-    name: 'HiRISE Orthomosaic (Vera Rubin)',
-    subtitle: 'Ridge study area high-res',
-    mission: 'Orbital',
-    productId: 'ESP_032845_1750',
-    resolution: '~ 0.25 m / px',
-    size: '28.4 GB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'hirise',
-    acquisition: 'Nov 12, 2019',
-    region: 'Vera Rubin Ridge',
-    format: 'IMG (ESRI)',
-    pdsUrl: 'https://hirise-pds.lpl.arizona.edu/PDS/RDR/ESP/ORB_032800_032899/ESP_032845_1750/',
-    type: 'imagery',
-    description: 'Multi-band orbital imaging capturing the hematite-bearing topographic ridge standing in relief above Glen Torridon.',
+    name: 'Terrain Evidence Mask',
+    input: 'Verified instrument-footprint polygons and a defined AOI grid; neither is present locally.',
+    source: 'Project evidence-model specification.',
+    method: 'The specification assigns grades by overlapping HiRISE, CTX and HRSC footprints, with a lower-confidence fallback. No footprint rasterization has been run.',
+    parameters: 'Grade precedence is provisional; source footprints and grid geometry are required.',
+    output: 'No mask raster generated.',
+    units: 'Categorical grade; no physical unit.',
+    limitations: 'A source instrument or provisional rule alone does not establish per-cell evidence.',
+    status: 'Provisional specification only',
   },
   {
-    id: 'mola-megdr',
-    name: 'MOLA Global Topography (MEGDR)',
-    subtitle: 'Global planetocentric reference',
-    mission: 'General',
-    productId: 'MOLA_MEGDR_128',
-    resolution: '463 m / px',
-    size: '1.9 GB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'dem',
-    acquisition: 'MGS Mission 2001',
-    region: 'Mars Global Equi-cylindrical',
-    format: 'IMG / GeoTIFF',
-    pdsUrl: 'https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/',
-    type: 'elevation',
-    description: 'Global topography reference grid from the Mars Orbiter Laser Altimeter providing baseline elevations referenced to the zero-elevation Areoid.',
+    name: 'A* route planning',
+    input: 'A cost grid derived from verified terrain is required; none is present in the data catalogue.',
+    source: 'Project route-engine documentation.',
+    method: 'A* uses f(n) = g(n) + h(n); no scientific raster-based route cost is registered here.',
+    parameters: 'Weights and constraints are scenario assumptions, not measured terrain properties.',
+    output: 'No data-derived route output registered.',
+    units: 'Depends on the declared cost function.',
+    limitations: 'A route solver output is simulated and is not a human-safety guarantee.',
+    status: 'Not verified against local science data',
   },
   {
-    id: 'crism-spectral',
-    name: 'CRISM Targeted Spectral Cubes',
-    subtitle: 'Mineralogy & hydrous phases',
-    mission: 'Orbital',
-    productId: 'FRT0000B9B7_07',
-    resolution: '18 m / px',
-    size: '14.2 GB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'spectral',
-    acquisition: 'Oct 04, 2018',
-    region: 'Mount Sharp Strata',
-    format: 'PDS3 Spectral Cube',
-    pdsUrl: 'https://crism.jhuapl.edu/',
-    type: 'observation',
-    description: 'Visible and infrared spectral data demonstrating the phyllosilicate-to-sulfate stratigraphic mineral transition on Aeolis Mons.',
+    name: 'Curiosity traverse reconstruction',
+    input: 'A Curiosity PDS waypoint or localization product is required; no export is present locally.',
+    source: 'NASA PDS MSL archive; archive-level link only.',
+    method: 'No traverse reconstruction has been performed from a verified local waypoint file.',
+    parameters: 'Product identifier, coordinate frame and sol coverage are not selected.',
+    output: 'None.',
+    units: 'Source-dependent distance and sol values.',
+    limitations: 'An archive listing is not evidence that a specific traverse export was downloaded.',
+    status: 'Pending product selection',
   },
   {
-    id: 'rems-met',
-    name: 'REMS Environmental Sensor Logs',
-    subtitle: 'Diurnal atmospheric pressure/temp',
-    mission: 'Curiosity',
-    productId: 'MSL_REMS_ENDR_V1',
-    resolution: 'Point',
-    size: '420 MB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'traverse',
-    acquisition: 'Continuous 2012–2026',
-    region: 'In-situ Gale Surface',
-    format: 'ASCII / NetCDF',
-    pdsUrl: 'https://pds-atmospheres.nmsu.edu/data_and_services/atmospheres_data/MARS/curiosity/rems.html',
-    type: 'observation',
-    description: 'Diurnal ambient temperature (-90°C to +5°C), barometric pressure (610–850 Pa), relative humidity, and UV flux records.',
+    name: 'Mesh-to-DEM validation',
+    input: 'A georeferenced DEM and documented mesh lineage are required.',
+    source: 'No validation manifest found.',
+    method: 'No reproducible comparison procedure or comparison result is registered.',
+    parameters: 'Alignment, sampling and error metrics are not available.',
+    output: 'None.',
+    units: 'Not applicable.',
+    limitations: 'A visual similarity check is not a quantitative validation.',
+    status: 'Not executed',
   },
   {
-    id: 'rad-dosimetry',
-    name: 'RAD Radiation Dosimetry Records',
-    subtitle: 'Surface ionizing radiation dose',
-    mission: 'Curiosity',
-    productId: 'MSL_RAD_RDR_V2',
-    resolution: 'Point',
-    size: '180 MB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'traverse',
-    acquisition: 'Continuous 2012–2026',
-    region: 'In-situ Gale Surface',
-    format: 'ASCII CSV',
-    pdsUrl: 'https://pds-geosciences.wustl.edu/missions/msl/rad.htm',
-    type: 'observation',
-    description: 'Silicon detector galactic cosmic ray (GCR) and solar energetic particle (SEP) dosimetric flux, documenting human EVA radiation exposure budgets.',
-  },
-  {
-    id: 'chemin-xrd',
-    name: 'CheMin Mineralogy XRD Analyses',
-    subtitle: 'X-ray diffraction mineral identification',
-    mission: 'Curiosity',
-    productId: 'MSL_CHEMIN_RDR_V1',
-    resolution: 'In-situ',
-    size: '64 MB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'spectral',
-    acquisition: 'Sols 0–4534',
-    region: 'Yellowknife Bay to Boxwork',
-    format: '2D Diffraction Rings & Tables',
-    pdsUrl: 'https://pds-geosciences.wustl.edu/missions/msl/chemin.htm',
-    type: 'observation',
-    description: 'Definitive quantitative mineralogical identification of basaltic minerals, smectite clays, jarosite, magnetite, and tridymite.',
-  },
-  {
-    id: 'mastcam-mosaics',
-    name: 'Mastcam Multi-Spectral Imagery',
-    subtitle: 'Surface color & filter mosaics',
-    mission: 'Curiosity',
-    productId: 'MSL_MASTCAM_EDR',
-    resolution: 'Sub-mm',
-    size: '76.5 GB',
-    status: 'Verified',
-    image: '/images/gale-crater-aerial.png',
-    previewType: 'hirise',
-    acquisition: 'Continuous 2012–2026',
-    region: 'Curiosity Traverse Corridors',
-    format: 'TIFF / JPEG',
-    pdsUrl: 'https://pds-imaging.jpl.nasa.gov/data/msl/',
-    type: 'imagery',
-    description: 'Stereoscopic and multi-spectral 12-filter context and close-up rock science documentation.',
+    name: 'Coordinate transformation',
+    input: 'A product label with CRS, longitude convention and datum is required.',
+    source: 'No local science product label.',
+    method: 'No source-specific coordinate transform is registered.',
+    parameters: 'CRS, latitude convention, longitude direction and datum are unknown for unselected archive products.',
+    output: 'None.',
+    units: 'Angular or linear units depend on the verified CRS.',
+    limitations: 'Do not infer a product coordinate reference from a mission or map display.',
+    status: 'Pending source metadata',
   },
 ];
 
-export const DataSourcesPage: React.FC = () => {
-  const [selectedDataset, setSelectedDataset] = useState<DatasetItem>(DATASETS[0]);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  
-  // Exact matching filter states as in reference
-  const [missionFilters, setMissionFilters] = useState<Record<string, boolean>>({
-    'Curiosity (MSL)': true,
-    'Perseverance (Mars 2020)': false,
-    'General / Orbital': false,
-  });
+const MEDIA_ASSETS = [
+  {
+    file: 'gale-crater-aerial.png, jezero-crater-aerial.png, olympus-mons-aerial.png, valles-marineris-aerial.png',
+    kind: 'Destination illustrations',
+    provenance: 'Source and licence are not documented in the checked media register. Treat as illustrations only; not NASA observations.',
+  },
+  {
+    file: 'mars_surface_imagery.jpg',
+    kind: 'Surface-looking raster image',
+    provenance: 'No source product, processing record or licence located. Excluded from scientific data previews.',
+  },
+  {
+    file: 'mars_elevation_mola.jpg',
+    kind: 'Elevation-looking raster image',
+    provenance: 'No MOLA source product, processing record or licence located. Excluded from scientific data previews.',
+  },
+  {
+    file: 'mars_slope_map.jpg, mars_hillshade_map.jpg, mars_roughness_map.jpg, mars_evidence_mask.jpg',
+    kind: 'Derived-layer-looking raster images',
+    provenance: 'No source raster, parameters or processing manifest located. Not treated as verified derived science products.',
+  },
+  {
+    file: 'mars_surface_equirectangular.jpg, mars_normal_equirectangular.jpg',
+    kind: 'Planet texture assets',
+    provenance: 'Asset-level provenance is not established by the data catalogue. Not used as a planetary data product preview.',
+  },
+  {
+    file: 'background-image-home-screen.png, foreground-astronaut-rover.png, martian-landscape-hero.png, home-hero-*.jpg',
+    kind: 'Hero and foreground artwork',
+    provenance: 'Origin and licence are not verified in the checked data-source records. Illustrative UI artwork only; not scientific observations.',
+  },
+  {
+    file: 'extracted_mars_diff.jpg, extracted_mars_norm.jpg, face_max_*.png, face_min_*.png',
+    kind: 'Model texture assets',
+    provenance: 'Source product and licence are not established in the data-source register. Not treated as scientific rasters.',
+  },
+  {
+    file: 'gale_crater_mars.glb, curiosity-rover.glb',
+    kind: '3D model assets',
+    provenance: 'The current asset register does not establish source-product lineage or usage terms for these exact public model files.',
+  },
+  {
+    file: 'astronaut.glb',
+    kind: '3D model asset',
+    provenance: 'The asset register flags the originating third-party astronaut model as license-unverified; provenance clearance is pending.',
+  },
+  {
+    file: 'mars-globe.glb',
+    kind: '3D model asset',
+    provenance: 'The asset register identifies the Mars sphere as NASA 3D Resources model 24881 and records it as public domain.',
+  },
+  {
+    file: 'nasa-seal-logo.webp',
+    kind: 'Agency insignia',
+    provenance: 'Present in the workspace; not used in this screen pending confirmation of permitted use.',
+  },
+];
 
-  const [typeFilters, setTypeFilters] = useState<Record<string, boolean>>({
-    'imagery': true,
-    'elevation': true,
-    'terrain': false,
-    'observation': false,
-    'traverse': false,
-  });
+function formatBytes(bytes: number): string {
+  if (bytes === 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const index = Math.floor(Math.log(bytes) / Math.log(1024));
+  return `${(bytes / 1024 ** index).toFixed(index > 1 ? 1 : 0)} ${units[index]}`;
+}
 
-  const [activeChip, setActiveChip] = useState<string | null>(null);
+function formatDate(value: string | null): string {
+  if (!value) return 'Not available in checked source metadata';
+  return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(
+    new Date(`${value}T00:00:00Z`),
+  );
+}
 
-  // Modals
-  const [methodsModalOpen, setMethodsModalOpen] = useState<boolean>(false);
-  const [mediaTransparencyModalOpen, setMediaTransparencyModalOpen] = useState<boolean>(false);
-  const [selectedMethodTab, setSelectedMethodTab] = useState<number>(0);
+function toggleValue(values: string[], value: string): string[] {
+  return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
+}
 
-  // Render thumbnail matching the exact data type
-  const renderThumbnail = (item: DatasetItem) => {
-    if (item.previewType === 'dem') {
-      return (
-        <div className="w-10 h-7 rounded-md overflow-hidden border border-[#EAEAEA] shrink-0 bg-gradient-to-r from-[#2B5C8F] via-[#34D399] via-[#FBBF24] to-[#EF4444] relative flex items-center justify-center">
-          <div className="w-full h-[1px] bg-white/40 absolute top-2" />
-          <div className="w-full h-[1px] bg-white/40 absolute top-4" />
-        </div>
-      );
-    }
-    if (item.previewType === 'slope') {
-      return (
-        <div className="w-10 h-7 rounded-md overflow-hidden border border-[#EAEAEA] shrink-0 bg-gradient-to-br from-[#777777] via-[#CCCCCC] to-[#444444] relative flex items-center justify-center">
-          <div className="w-2.5 h-2.5 rounded-full border border-white/60" />
-        </div>
-      );
-    }
-    if (item.previewType === 'roughness') {
-      return (
-        <div className="w-10 h-7 rounded-md overflow-hidden border border-[#EAEAEA] shrink-0 bg-[#888888] relative flex items-center justify-center">
-          <div className="w-full h-full opacity-60 bg-[radial-gradient(#222_1px,transparent_1px)] [background-size:3px_3px]" />
-        </div>
-      );
-    }
-    if (item.previewType === 'traverse') {
-      return (
-        <div className="w-10 h-7 rounded-md overflow-hidden border border-[#EAEAEA] shrink-0 bg-[#C94726]/10 relative flex items-center justify-center">
-          <span className="w-2 h-2 rounded-full bg-[#C94726]" />
-        </div>
-      );
-    }
-    // Default grayscale HiRISE orbital
-    return (
-      <div className="w-10 h-7 rounded-md overflow-hidden border border-[#EAEAEA] shrink-0 bg-[#555555]">
-        <img src="/images/gale-crater-aerial.png" alt={item.name} className="w-full h-full object-cover grayscale contrast-125" />
-      </div>
-    );
-  };
+interface FacetGroupProps {
+  title: string;
+  options: string[];
+  selected: string[];
+  onToggle: (value: string) => void;
+}
 
-  // Filtered dataset table
-  const filteredDatasets = DATASETS.filter((item) => {
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const match = item.name.toLowerCase().includes(q) ||
-        item.productId.toLowerCase().includes(q) ||
-        item.subtitle.toLowerCase().includes(q);
-      if (!match) return false;
-    }
+const FacetGroup: React.FC<FacetGroupProps> = ({ title, options, selected, onToggle }) => (
+  <fieldset className="border-t border-[#EFEFEF] pt-3">
+    <legend className="mb-2 text-[12px] font-semibold text-[#333333]">{title}</legend>
+    <div className="space-y-1.5">
+      {options.map((option) => (
+        <label key={option} className="flex cursor-pointer items-start gap-2.5 rounded-lg px-1 py-1 text-[11px] leading-snug text-[#4B4B4B] hover:bg-[#FAF8F7]">
+          <input
+            type="checkbox"
+            checked={selected.includes(option)}
+            onChange={() => onToggle(option)}
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#C94726]"
+          />
+          <span className="min-w-0 flex-1">{option}</span>
+          <span className="shrink-0 rounded-full bg-[#F5F5F5] px-1.5 py-0.5 font-mono text-[9px] text-[#777777]">
+            {DATA_CATALOG.filter((record) => {
+              const values = title === FACET_LABELS.missions ? record.mission
+                : title === FACET_LABELS.instruments ? record.instruments
+                : title === FACET_LABELS.productTypes ? [record.productType]
+                : title === FACET_LABELS.regions ? record.region
+                : getCatalogStatusTags(record);
+              return values.includes(option);
+            }).length}
+          </span>
+        </label>
+      ))}
+    </div>
+  </fieldset>
+);
 
-    if (activeChip) {
-      if (activeChip === 'Imagery' && item.type !== 'imagery') return false;
-      if (activeChip === 'DEM' && item.type !== 'elevation') return false;
-      if (activeChip === 'Slope' && item.id !== 'slope-gale') return false;
-      if (activeChip === 'Roughness' && item.id !== 'roughness-gale') return false;
-    }
+interface ModalProps {
+  title: string;
+  icon: React.ReactNode;
+  onClose: () => void;
+  children: React.ReactNode;
+}
 
-    return true;
-  });
-
-  const handleResetFilters = () => {
-    setSearchQuery('');
-    setActiveChip(null);
-    setMissionFilters({
-      'Curiosity (MSL)': true,
-      'Perseverance (Mars 2020)': false,
-      'General / Orbital': false,
-    });
-    setTypeFilters({
-      'imagery': true,
-      'elevation': true,
-      'terrain': false,
-      'observation': false,
-      'traverse': false,
-    });
-  };
+const Modal: React.FC<ModalProps> = ({ title, icon, onClose, children }) => {
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   return (
-    <div className="flex flex-col h-screen max-h-screen overflow-hidden bg-white text-[#111111] antialiased select-none font-sans">
-      {/* 1. Global Top Navigation Header */}
-      <Navbar />
-
-      {/* 2. Compact Screen Sub-Header */}
-      <section className="h-[64px] border-b border-[#EAEAEA] bg-white px-6 flex items-center justify-between shrink-0 z-20">
-        <div className="flex flex-col justify-center">
-          <div className="flex items-center gap-2">
-            <span className="w-4 h-[2px] bg-[#C94726]" />
-            <span className="text-[10px] font-bold tracking-widest text-[#C94726] uppercase font-mono">
-              DATA & SOURCES
-            </span>
-          </div>
-          <div className="flex items-baseline gap-3">
-            <h1 className="text-[17px] font-extrabold text-[#111111] tracking-tight leading-tight">
-              NASA Data & Sources
-            </h1>
-            <span className="text-[11.5px] text-[#737373] hidden xl:inline">
-              Explore, verify and access the NASA datasets, products and mission records used in ANGARAK. Full data provenance, metadata and usage details.
-            </span>
-          </div>
-        </div>
-
-        {/* Header Telemetry Pills */}
-        <div className="flex items-center gap-2">
-          {/* NASA Datasets Seal Badge */}
-          <div className="flex items-center gap-2 bg-[#FAFAFA] border border-[#EAEAEA] px-3 py-1.5 rounded-xl shadow-2xs">
-            <img 
-              src="/images/nasa-seal-logo.webp" 
-              alt="NASA Seal" 
-              className="w-5 h-5 object-contain" 
-            />
-            <div className="flex flex-col">
-              <span className="text-[11.5px] font-bold text-[#111111] leading-none">NASA Datasets</span>
-              <span className="text-[9.5px] text-[#737373] font-medium leading-tight">Verified Sources</span>
-            </div>
-          </div>
-
-          {/* Total Datasets */}
-          <div className="flex items-center gap-2 bg-[#FAFAFA] border border-[#EAEAEA] px-3 py-1.5 rounded-xl shadow-2xs">
-            <Layers className="w-3.5 h-3.5 text-[#737373]" />
-            <div className="flex flex-col">
-              <span className="text-[9.5px] text-[#737373] uppercase font-mono font-medium leading-none">Total Datasets</span>
-              <span className="text-[11.5px] font-bold text-[#111111] leading-tight font-mono">12</span>
-            </div>
-          </div>
-
-          {/* Total Size */}
-          <div className="flex items-center gap-2 bg-[#FAFAFA] border border-[#EAEAEA] px-3 py-1.5 rounded-xl shadow-2xs">
-            <Database className="w-3.5 h-3.5 text-[#C94726]" />
-            <div className="flex flex-col">
-              <span className="text-[9.5px] text-[#737373] uppercase font-mono font-medium leading-none">Total Size</span>
-              <span className="text-[11.5px] font-bold text-[#111111] leading-tight font-mono">~ 186 GB</span>
-            </div>
-          </div>
-
-          {/* Verified Products */}
-          <div className="flex items-center gap-2 bg-[#FAFAFA] border border-[#EAEAEA] px-3 py-1.5 rounded-xl shadow-2xs">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#34A853]" />
-            <div className="flex flex-col">
-              <span className="text-[9.5px] text-[#737373] uppercase font-mono font-medium leading-none">Verified Products</span>
-              <span className="text-[11.5px] font-bold text-[#111111] leading-tight font-mono">100% (NASA)</span>
-            </div>
-          </div>
-
-          {/* Last Updated */}
-          <div className="flex items-center gap-2 bg-[#FAFAFA] border border-[#EAEAEA] px-3 py-1.5 rounded-xl shadow-2xs">
-            <RotateCcw className="w-3.5 h-3.5 text-[#737373]" />
-            <div className="flex flex-col">
-              <span className="text-[9.5px] text-[#737373] uppercase font-mono font-medium leading-none">Last Updated</span>
-              <span className="text-[11.5px] font-bold text-[#111111] leading-tight font-mono">Oct 14, 2026</span>
-            </div>
-          </div>
-        </div>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-[24px] border border-[#E6E6E6] bg-white shadow-[0_24px_70px_rgba(0,0,0,0.2)]"
+      >
+        <header className="flex items-center justify-between border-b border-[#EEEEEE] px-5 py-4 sm:px-6">
+          <h2 className="flex items-center gap-2.5 text-[16px] font-bold text-[#171717]">
+            <span className="text-[#C94726]">{icon}</span>
+            {title}
+          </h2>
+          <button onClick={onClose} aria-label="Close dialog" className="rounded-full p-2 text-[#666666] hover:bg-[#F4F4F4]">
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+        <div className="overflow-y-auto p-5 sm:p-6">{children}</div>
       </section>
+    </div>
+  );
+};
 
-      {/* 3. Main Workspace Grid */}
-      <div className="flex-1 flex overflow-hidden p-4 gap-4 bg-[#F8F9FA]">
-        {/* Left Column: Filter Datasets (w-[290px]) */}
-        <div className="w-[290px] bg-white rounded-2xl border border-[#EAEAEA] p-4 shadow-xs flex flex-col justify-between shrink-0 overflow-y-auto custom-scrollbar">
-          <div className="flex flex-col gap-3.5">
-            {/* Filter Title */}
-            <div className="flex items-center gap-2 border-b border-[#F0F0F0] pb-2">
-              <Filter className="w-3.5 h-3.5 text-[#C94726]" />
-              <h2 className="text-[13px] font-bold text-[#111111] tracking-tight">Filter Datasets</h2>
-            </div>
+export const DataSourcesPage: React.FC = () => {
+  const facets = useMemo(() => getFacetValues(DATA_CATALOG), []);
+  const metrics = useMemo(() => getCatalogMetrics(DATA_CATALOG), []);
+  const [draftFilters, setDraftFilters] = useState<CatalogFilters>(EMPTY_CATALOG_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState<CatalogFilters>(EMPTY_CATALOG_FILTERS);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [quickView, setQuickView] = useState<QuickView>('all');
+  const [selectedId, setSelectedId] = useState(DATA_CATALOG[0]?.id ?? '');
+  const [page, setPage] = useState(1);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [methodsOpen, setMethodsOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const pageSize = 8;
 
-            {/* Mission Custom Styled Checkboxes */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[11px] font-bold text-[#111111]">Mission</label>
-              
-              <div 
-                onClick={() => setMissionFilters({ ...missionFilters, 'Curiosity (MSL)': !missionFilters['Curiosity (MSL)'] })}
-                className="flex items-center justify-between py-1 cursor-pointer select-none"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-4 h-4 rounded-md flex items-center justify-center transition-colors border ${
-                    missionFilters['Curiosity (MSL)'] ? 'bg-[#C94726] border-[#C94726] text-white' : 'bg-white border-[#D4D4D4]'
-                  }`}>
-                    {missionFilters['Curiosity (MSL)'] && <Check className="w-3 h-3 stroke-[3]" />}
-                  </div>
-                  <span className="text-[11.5px] font-medium text-[#111111]">Curiosity (MSL)</span>
-                </div>
-                <span className="text-[10px] font-mono text-[#737373] bg-[#F5F5F5] px-1.5 py-0.5 rounded-full">6</span>
-              </div>
+  const filteredRecords = useMemo(() => {
+    const filtered = filterCatalogRecords(DATA_CATALOG, { ...appliedFilters, query: searchQuery });
+    return filtered.filter((record) => {
+      if (quickView === 'sources') return record.sourceStatus === 'checked';
+      if (quickView === 'products') return record.recordKind === 'product' && record.catalogMetadataStatus === 'checked';
+      if (quickView === 'downloaded') return record.downloaded && record.localPath !== null;
+      if (quickView === 'processed') return record.processed && record.localPath !== null;
+      if (quickView === 'integrated') return record.integrated;
+      return true;
+    });
+  }, [appliedFilters, quickView, searchQuery]);
 
-              <div 
-                onClick={() => setMissionFilters({ ...missionFilters, 'Perseverance (Mars 2020)': !missionFilters['Perseverance (Mars 2020)'] })}
-                className="flex items-center justify-between py-1 cursor-pointer select-none"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-4 h-4 rounded-md flex items-center justify-center transition-colors border ${
-                    missionFilters['Perseverance (Mars 2020)'] ? 'bg-[#C94726] border-[#C94726] text-white' : 'bg-white border-[#D4D4D4]'
-                  }`}>
-                    {missionFilters['Perseverance (Mars 2020)'] && <Check className="w-3 h-3 stroke-[3]" />}
-                  </div>
-                  <span className="text-[11.5px] font-medium text-[#111111]">Perseverance (Mars 2020)</span>
-                </div>
-                <span className="text-[10px] font-mono text-[#737373] bg-[#F5F5F5] px-1.5 py-0.5 rounded-full">4</span>
-              </div>
+  const selectedRecord = DATA_CATALOG.find((record) => record.id === selectedId) ?? null;
+  const pageCount = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
+  const visibleRecords = filteredRecords.slice((page - 1) * pageSize, page * pageSize);
+  const activeFilterCount =
+    Object.values(appliedFilters).filter((value) => Array.isArray(value) && value.length > 0).length +
+    Number(Boolean(appliedFilters.resolution || appliedFilters.acquiredFrom || appliedFilters.acquiredTo)) +
+    Number(quickView !== 'all');
+  const hasAcquisitionDates = DATA_CATALOG.some((record) => record.acquiredOn !== null);
 
-              <div 
-                onClick={() => setMissionFilters({ ...missionFilters, 'General / Orbital': !missionFilters['General / Orbital'] })}
-                className="flex items-center justify-between py-1 cursor-pointer select-none"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-4 h-4 rounded-md flex items-center justify-center transition-colors border ${
-                    missionFilters['General / Orbital'] ? 'bg-[#C94726] border-[#C94726] text-white' : 'bg-white border-[#D4D4D4]'
-                  }`}>
-                    {missionFilters['General / Orbital'] && <Check className="w-3 h-3 stroke-[3]" />}
-                  </div>
-                  <span className="text-[11.5px] font-medium text-[#111111]">General / Orbital</span>
-                </div>
-                <span className="text-[10px] font-mono text-[#737373] bg-[#F5F5F5] px-1.5 py-0.5 rounded-full">2</span>
-              </div>
-            </div>
+  useEffect(() => {
+    setPage(1);
+  }, [appliedFilters, quickView, searchQuery]);
 
-            {/* Data Type Custom Styled Checkboxes */}
-            <div className="flex flex-col gap-1.5 border-t border-[#F5F5F5] pt-2.5">
-              <label className="text-[11px] font-bold text-[#111111]">Data Type</label>
+  useEffect(() => {
+    setFeedback('');
+  }, [selectedId]);
 
-              <div 
-                onClick={() => setTypeFilters({ ...typeFilters, imagery: !typeFilters.imagery })}
-                className="flex items-center justify-between py-1 cursor-pointer select-none"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-4 h-4 rounded-md flex items-center justify-center transition-colors border ${
-                    typeFilters.imagery ? 'bg-[#C94726] border-[#C94726] text-white' : 'bg-white border-[#D4D4D4]'
-                  }`}>
-                    {typeFilters.imagery && <Check className="w-3 h-3 stroke-[3]" />}
-                  </div>
-                  <span className="text-[11.5px] font-medium text-[#111111]">Imagery (HiRISE/CTX)</span>
-                </div>
-                <span className="text-[10px] font-mono text-[#737373] bg-[#F5F5F5] px-1.5 py-0.5 rounded-full">4</span>
-              </div>
+  const toggleFacet = (key: FacetKey, value: string) => {
+    setDraftFilters((current) => ({ ...current, [key]: toggleValue(current[key], value) }));
+  };
 
-              <div 
-                onClick={() => setTypeFilters({ ...typeFilters, elevation: !typeFilters.elevation })}
-                className="flex items-center justify-between py-1 cursor-pointer select-none"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-4 h-4 rounded-md flex items-center justify-center transition-colors border ${
-                    typeFilters.elevation ? 'bg-[#C94726] border-[#C94726] text-white' : 'bg-white border-[#D4D4D4]'
-                  }`}>
-                    {typeFilters.elevation && <Check className="w-3 h-3 stroke-[3]" />}
-                  </div>
-                  <span className="text-[11.5px] font-medium text-[#111111]">Elevation (DEM)</span>
-                </div>
-                <span className="text-[10px] font-mono text-[#737373] bg-[#F5F5F5] px-1.5 py-0.5 rounded-full">2</span>
-              </div>
+  const applyFilters = () => {
+    setAppliedFilters({ ...draftFilters, query: '' });
+    setQuickView('all');
+    setFiltersOpen(false);
+  };
 
-              <div 
-                onClick={() => setTypeFilters({ ...typeFilters, terrain: !typeFilters.terrain })}
-                className="flex items-center justify-between py-1 cursor-pointer select-none"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-4 h-4 rounded-md flex items-center justify-center transition-colors border ${
-                    typeFilters.terrain ? 'bg-[#C94726] border-[#C94726] text-white' : 'bg-white border-[#D4D4D4]'
-                  }`}>
-                    {typeFilters.terrain && <Check className="w-3 h-3 stroke-[3]" />}
-                  </div>
-                  <span className="text-[11.5px] font-medium text-[#111111]">Terrain (Slope/Roughness)</span>
-                </div>
-                <span className="text-[10px] font-mono text-[#737373] bg-[#F5F5F5] px-1.5 py-0.5 rounded-full">2</span>
-              </div>
+  const resetFilters = () => {
+    setSearchQuery('');
+    setDraftFilters(EMPTY_CATALOG_FILTERS);
+    setAppliedFilters(EMPTY_CATALOG_FILTERS);
+    setQuickView('all');
+    setPage(1);
+  };
 
-              <div 
-                onClick={() => setTypeFilters({ ...typeFilters, observation: !typeFilters.observation })}
-                className="flex items-center justify-between py-1 cursor-pointer select-none"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-4 h-4 rounded-md flex items-center justify-center transition-colors border ${
-                    typeFilters.observation ? 'bg-[#C94726] border-[#C94726] text-white' : 'bg-white border-[#D4D4D4]'
-                  }`}>
-                    {typeFilters.observation && <Check className="w-3 h-3 stroke-[3]" />}
-                  </div>
-                  <span className="text-[11.5px] font-medium text-[#111111]">Observation / Science</span>
-                </div>
-                <span className="text-[10px] font-mono text-[#737373] bg-[#F5F5F5] px-1.5 py-0.5 rounded-full">2</span>
-              </div>
+  const selectQuickView = (view: QuickView) => {
+    setQuickView(view);
+    setAppliedFilters(EMPTY_CATALOG_FILTERS);
+    setDraftFilters(EMPTY_CATALOG_FILTERS);
+  };
 
-              <div 
-                onClick={() => setTypeFilters({ ...typeFilters, traverse: !typeFilters.traverse })}
-                className="flex items-center justify-between py-1 cursor-pointer select-none"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-4 h-4 rounded-md flex items-center justify-center transition-colors border ${
-                    typeFilters.traverse ? 'bg-[#C94726] border-[#C94726] text-white' : 'bg-white border-[#D4D4D4]'
-                  }`}>
-                    {typeFilters.traverse && <Check className="w-3 h-3 stroke-[3]" />}
-                  </div>
-                  <span className="text-[11.5px] font-medium text-[#111111]">Traverse / Waypoints</span>
-                </div>
-                <span className="text-[10px] font-mono text-[#737373] bg-[#F5F5F5] px-1.5 py-0.5 rounded-full">2</span>
-              </div>
-            </div>
+  const copyIdentifier = async (record: DataCatalogRecord) => {
+    const identifier = record.productId ?? record.collectionId;
+    if (!identifier) return;
 
-            {/* Region Dropdown */}
-            <div className="flex flex-col gap-1.5 border-t border-[#F5F5F5] pt-2.5">
-              <label className="text-[11px] font-bold text-[#111111]">Region</label>
-              <div className="relative">
-                <select className="w-full bg-[#FAFAFA] border border-[#EAEAEA] text-[11.5px] font-semibold text-[#111111] rounded-xl px-3 py-2 appearance-none focus:outline-none focus:ring-1 focus:ring-[#C94726] cursor-pointer">
-                  <option>Gale Crater – Mount Sharp</option>
-                  <option>Jezero Crater Delta</option>
-                  <option>Valles Marineris</option>
-                  <option>Olympus Mons Caldera</option>
-                </select>
-                <div className="absolute right-3 top-2.5 pointer-events-none text-[#737373]">
-                  <ChevronRight className="w-4 h-4 rotate-90" />
-                </div>
-              </div>
-            </div>
-          </div>
+    try {
+      await navigator.clipboard.writeText(identifier);
+      setFeedback('Identifier copied.');
+    } catch (error) {
+      setFeedback(`Could not copy identifier: ${error instanceof Error ? error.message : 'clipboard access was denied.'}`);
+    }
+  };
 
-          {/* Action Buttons */}
-          <div className="flex flex-col gap-2 pt-3">
-            <button
-              onClick={() => {}}
-              className="w-full py-2.5 rounded-xl bg-[#C94726] hover:bg-[#B33B1D] text-white text-[12px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-2xs"
-            >
-              <Search className="w-3.5 h-3.5" />
-              Apply Filters
-            </button>
-            <button
-              onClick={handleResetFilters}
-              className="w-full py-2 rounded-xl border border-[#EAEAEA] hover:bg-[#FAFAFA] text-[#666666] text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-              Reset
-            </button>
-          </div>
-        </div>
+  const exportProvenance = (record: DataCatalogRecord) => {
+    try {
+      const blob = new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' });
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = `${record.id}-provenance.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setFeedback('Provenance JSON exported.');
+    } catch (error) {
+      setFeedback(`Could not export provenance: ${error instanceof Error ? error.message : 'browser download failed.'}`);
+    }
+  };
 
-        {/* Center Column: Data Pack Banner & Dataset Catalogue (flex-1) */}
-        <div className="flex-1 flex flex-col gap-3 min-w-0">
-          {/* Gale Crater Data Pack Banner */}
-          <div className="relative rounded-2xl overflow-hidden border border-[#EAEAEA] shadow-xs p-5 bg-gradient-to-r from-[#2B1713] via-[#4A261D] to-[#1A0E0C] text-white flex flex-col justify-between h-[132px] shrink-0">
-            <img 
-              src="/images/gale-crater-aerial.png" 
-              alt="Gale Crater Panoramic" 
-              className="absolute inset-0 w-full h-full object-cover mix-blend-overlay opacity-50" 
-            />
-            <div className="relative z-10 flex flex-col gap-1 max-w-xl">
-              <h2 className="text-[20px] font-black tracking-tight text-white leading-tight">
-                Gale Crater Data Pack
-              </h2>
-              <p className="text-[11.5px] text-white/80 leading-snug">
-                Curated, verified NASA datasets used for terrain analysis, route planning and scientific exploration.
-              </p>
-            </div>
+  const metricsItems: Array<{ label: string; value: string; note: string; view: QuickView; icon: React.ReactNode }> = [
+    { label: 'Source records found', value: String(metrics.sourceRecordsDiscovered), note: 'Archive & product records', view: 'all', icon: <FolderSearch className="h-4 w-4" /> },
+    { label: 'Sources checked', value: String(metrics.sourcesChecked), note: 'Official record pages opened', view: 'sources', icon: <ShieldCheck className="h-4 w-4" /> },
+    { label: 'Exact products checked', value: String(metrics.exactProductRecordsChecked), note: 'Catalog metadata only', view: 'products', icon: <Database className="h-4 w-4" /> },
+    { label: 'Downloaded', value: String(metrics.downloadedProducts), note: 'Registered local products', view: 'downloaded', icon: <HardDrive className="h-4 w-4" /> },
+    { label: 'Processed', value: String(metrics.processedProducts), note: 'Registered local outputs', view: 'processed', icon: <Activity className="h-4 w-4" /> },
+    { label: 'Integrated', value: String(metrics.integratedProducts), note: 'Registered data products', view: 'integrated', icon: <Layers className="h-4 w-4" /> },
+  ];
 
-            {/* Quick Filter Chips */}
-            <div className="relative z-10 flex items-center gap-2 pt-2">
-              {['Imagery', 'DEM', 'Slope', 'Roughness'].map((chip) => {
-                const isSelected = activeChip === chip;
-                return (
-                  <button
-                    key={chip}
-                    onClick={() => setActiveChip(isSelected ? null : chip)}
-                    className={`px-3 py-1 rounded-full text-[11px] font-bold backdrop-blur-md border transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-white text-[#C94726] border-white shadow-xs'
-                        : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
-                    }`}
-                  >
-                    {chip}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Dataset Catalogue Table Card */}
-          <div className="flex-1 bg-white rounded-2xl border border-[#EAEAEA] p-4 shadow-xs flex flex-col min-h-0">
-            <div className="flex items-center justify-between pb-3 border-b border-[#F0F0F0]">
-              <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#C94726]" />
-                <h3 className="text-[14px] font-bold text-[#111111]">
-                  Dataset Catalogue ({filteredDatasets.length})
-                </h3>
-              </div>
-
-              {/* Search input */}
-              <div className="relative w-80">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#737373]" />
-                <input
-                  type="text"
-                  placeholder="Search datasets, product ID, or description..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 text-[11.5px] bg-[#FAFAFA] border border-[#EAEAEA] rounded-xl focus:outline-none focus:ring-1 focus:ring-[#C94726]"
-                />
-              </div>
-            </div>
-
-            {/* Table */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar pt-2">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#F0F0F0] text-[10px] font-bold text-[#737373] uppercase tracking-wider">
-                    <th className="pb-2 pl-2">Dataset / Product</th>
-                    <th className="pb-2">Mission</th>
-                    <th className="pb-2">Product ID</th>
-                    <th className="pb-2">Resolution</th>
-                    <th className="pb-2">Size</th>
-                    <th className="pb-2">Status</th>
-                    <th className="pb-2 pr-2 text-right"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F5F5F5] text-[11.5px]">
-                  {filteredDatasets.map((item) => {
-                    const isSelected = selectedDataset.id === item.id;
-                    return (
-                      <tr
-                        key={item.id}
-                        onClick={() => setSelectedDataset(item)}
-                        className={`group cursor-pointer transition-colors ${
-                          isSelected ? 'bg-[#FDF2EE]' : 'hover:bg-[#FAFAFA]'
-                        }`}
-                      >
-                        <td className="py-2.5 pl-2">
-                          <div className="flex items-center gap-2.5">
-                            {renderThumbnail(item)}
-                            <div className="flex flex-col">
-                              <span className="font-bold text-[#111111] group-hover:text-[#C94726] transition-colors leading-tight">
-                                {item.name}
-                              </span>
-                              <span className="text-[10px] text-[#737373]">{item.subtitle}</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-2.5">
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            item.mission === 'Curiosity' ? 'bg-[#FCE9E2] text-[#C94726]' :
-                            item.mission === 'Orbital' ? 'bg-[#E8F0FE] text-[#1A73E8]' :
-                            'bg-[#F1F3F4] text-[#5F6368]'
-                          }`}>
-                            {item.mission}
-                          </span>
-                        </td>
-                        <td className="py-2.5 font-mono text-[11px] font-bold text-[#333333]">
-                          {item.productId}
-                        </td>
-                        <td className="py-2.5 text-[#555555] font-mono text-[11px]">
-                          {item.resolution}
-                        </td>
-                        <td className="py-2.5 font-mono text-[11px] font-medium text-[#111111]">
-                          {item.size}
-                        </td>
-                        <td className="py-2.5">
-                          <span className="flex items-center gap-1 text-[10px] font-bold text-[#34A853] bg-[#E6F4EA] px-2 py-0.5 rounded-full w-fit">
-                            <CheckCircle2 className="w-3 h-3" />
-                            {item.status}
-                          </span>
-                        </td>
-                        <td className="py-2.5 pr-2 text-right">
-                          <ChevronRight className="w-4 h-4 text-[#737373] group-hover:text-[#C94726] inline-block" />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Dataset Details (w-[310px]) */}
-        <div className="w-[310px] bg-white rounded-2xl border border-[#EAEAEA] p-4 shadow-xs flex flex-col justify-between shrink-0 overflow-y-auto custom-scrollbar">
-          <div className="flex flex-col gap-3.5">
-            {/* Header */}
-            <div className="flex items-center gap-2 border-b border-[#F0F0F0] pb-2">
-              <Database className="w-3.5 h-3.5 text-[#C94726]" />
-              <h2 className="text-[13px] font-bold text-[#111111] tracking-tight">Dataset Details</h2>
-            </div>
-
-            {/* Thumbnail */}
-            <div className="relative w-full h-36 rounded-xl overflow-hidden border border-[#EAEAEA] group">
-              <img src="/images/gale-crater-aerial.png" alt={selectedDataset.name} className="w-full h-full object-cover" />
-              <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-md text-white text-[9px] font-mono px-2 py-0.5 rounded-md">
-                {selectedDataset.format}
-              </div>
-            </div>
-
-            {/* Name & Badge */}
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <h3 className="text-[14px] font-extrabold text-[#111111] leading-tight">
-                  {selectedDataset.name}
-                </h3>
-              </div>
-              <span className="flex items-center gap-1 text-[9.5px] font-bold text-[#34A853] bg-[#E6F4EA] px-2 py-0.5 rounded-full w-fit">
-                <CheckCircle2 className="w-3 h-3" />
-                NASA Verified
-              </span>
-            </div>
-
-            {/* Metadata Table */}
-            <div className="flex flex-col gap-1.5 text-[11px] border-t border-b border-[#F5F5F5] py-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[#737373]">Mission</span>
-                <span className="font-semibold text-[#111111]">{selectedDataset.mission}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#737373]">Product ID</span>
-                <span className="font-mono font-bold text-[#111111] text-[10.5px]">{selectedDataset.productId}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#737373]">Resolution</span>
-                <span className="font-mono font-bold text-[#111111]">{selectedDataset.resolution}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#737373]">Data Size</span>
-                <span className="font-mono font-bold text-[#C94726]">{selectedDataset.size}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#737373]">Acquisition</span>
-                <span className="text-[#111111]">{selectedDataset.acquisition}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#737373]">Region</span>
-                <span className="text-[#111111] text-[10.5px]">{selectedDataset.region}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#737373]">Format</span>
-                <span className="font-mono text-[#111111]">{selectedDataset.format}</span>
-              </div>
-            </div>
-
-            {/* Description */}
-            <p className="text-[11px] text-[#555555] leading-relaxed bg-[#FAFAFA] p-2.5 rounded-xl border border-[#EAEAEA]">
-              {selectedDataset.description}
+  return (
+    <div className="min-h-screen bg-[#F7F7F8] text-[#171717] [@media(min-width:1280px)_and_(min-height:820px)]:h-screen [@media(min-width:1280px)_and_(min-height:820px)]:overflow-hidden">
+      <Navbar />
+      <main className="mx-auto w-full max-w-[1720px] px-4 pb-8 pt-5 sm:px-6 lg:px-8 xl:flex xl:flex-col xl:gap-2 xl:px-6 xl:pb-2 xl:pt-2 [@media(min-width:1280px)_and_(min-height:820px)]:h-[calc(100dvh-52px)] [@media(min-width:1280px)_and_(min-height:820px)]:min-h-0 [@media(min-width:1280px)_and_(min-height:820px)]:overflow-hidden">
+        <header className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between xl:mb-0 xl:shrink-0">
+          <div>
+            <p className="mb-0.5 flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.2em] text-[#C94726]">
+              <span className="h-[2px] w-5 rounded-full bg-[#C94726]" />
+              DATA & SOURCES
+            </p>
+            <h1 className="text-[21px] font-bold tracking-tight sm:text-[24px]">NASA Data & Sources</h1>
+            <p className="mt-0.5 max-w-3xl text-[11px] leading-relaxed text-[#666666]">
+              Trace checked archive records and product metadata. A source link check does not mean a product was downloaded, inspected, or integrated.
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+            <span className="hidden items-center gap-1.5 text-[9px] text-[#777777] 2xl:flex">
+              <CircleHelp className="h-3.5 w-3.5 text-[#C94726]" />Independent catalogue · Not NASA-endorsed
+            </span>
+            <button onClick={() => setMethodsOpen(true)} className="flex items-center gap-1.5 rounded-lg border border-[#E4E4E4] bg-white px-2.5 py-2 text-[10px] font-semibold text-[#4F4F4F] hover:border-[#C94726] hover:text-[#B83E20]">
+              <Activity className="h-3.5 w-3.5 text-[#C94726]" />Methods
+            </button>
+            <button onClick={() => setMediaOpen(true)} className="flex items-center gap-1.5 rounded-lg border border-[#E4E4E4] bg-white px-2.5 py-2 text-[10px] font-semibold text-[#4F4F4F] hover:border-[#C94726] hover:text-[#B83E20]">
+              <ImageIcon className="h-3.5 w-3.5 text-[#C94726]" />Media
+            </button>
+          </div>
+        </header>
 
-          {/* Action Buttons */}
-          <div className="flex flex-col gap-2 pt-2">
-            <a
-              href={selectedDataset.pdsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="w-full py-2.5 rounded-xl bg-[#C94726] hover:bg-[#B33B1D] text-white text-[12px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+        <section aria-label="Catalogue metrics" className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:mb-0 xl:grid-cols-6 xl:shrink-0 xl:gap-2">
+          {metricsItems.map((item) => (
+            <button
+              key={item.label}
+              onClick={() => selectQuickView(item.view)}
+              aria-pressed={quickView === item.view}
+              className={`rounded-xl border bg-white px-2.5 py-2 text-left shadow-[0_2px_8px_rgba(17,17,17,0.035)] transition-colors hover:border-[#D9C6C0] xl:flex xl:h-[56px] xl:items-center xl:gap-2 ${
+                quickView === item.view ? 'border-[#C94726] ring-1 ring-[#C94726]/15' : 'border-[#E8E8E8]'
+              }`}
             >
-              <Download className="w-3.5 h-3.5" />
-              Download Dataset
-            </a>
-            <a
-              href={selectedDataset.pdsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="w-full py-2 rounded-xl border border-[#EAEAEA] hover:bg-[#FAFAFA] text-[#111111] text-[11.5px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              View on NASA PDS
-            </a>
-          </div>
-        </div>
-      </div>
+              <span className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-[#777777]">
+                <span className="text-[#C94726]">{item.icon}</span>
+                <span className="xl:min-w-0">
+                  <span className="block truncate">{item.label}</span>
+                  <span className="mt-0.5 block text-[9px] font-normal normal-case tracking-normal text-[#858585] xl:hidden">{item.note}</span>
+                </span>
+              </span>
+              <span className="mt-1 block text-[23px] font-semibold leading-none tabular-nums xl:mt-0 xl:ml-auto">{item.value}</span>
+            </button>
+          ))}
+        </section>
 
-      {/* 4. Bottom Data Provenance & Workflow Bar (h-[58px]) */}
-      <footer className="h-[58px] border-t border-[#EAEAEA] bg-white px-6 flex items-center justify-between shrink-0 z-20">
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#C94726]" />
-            <span className="text-[12px] font-bold text-[#111111]">Data Provenance & Use</span>
-          </div>
-
-          {/* Pipeline Steps */}
-          <div className="flex items-center gap-3 text-[11px]">
-            <div className="flex items-center gap-1.5">
-              <img src="/images/nasa-seal-logo.webp" alt="PDS" className="w-4 h-4 object-contain" />
-              <div className="flex flex-col leading-tight">
-                <span className="font-bold text-[#111111]">NASA PDS</span>
-                <span className="text-[9px] text-[#737373]">Official Source</span>
-              </div>
-            </div>
-
-            <span className="text-[#C94726] font-bold">→</span>
-
-            <div className="flex items-center gap-1.5">
-              <Settings className="w-3.5 h-3.5 text-[#737373]" />
-              <div className="flex flex-col leading-tight">
-                <span className="font-bold text-[#111111]">Processing</span>
-                <span className="text-[9px] text-[#737373]">Slope, Roughness, TEM</span>
-              </div>
-            </div>
-
-            <span className="text-[#C94726] font-bold">→</span>
-
-            <div className="flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-[#737373]" />
-              <div className="flex flex-col leading-tight">
-                <span className="font-bold text-[#111111]">Usage in ANGARAK</span>
-                <span className="text-[9px] text-[#737373]">Terrain, Route, Analysis</span>
-              </div>
-            </div>
-
-            <span className="text-[#C94726] font-bold">→</span>
-
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#34A853]" />
-              <div className="flex flex-col leading-tight">
-                <span className="font-bold text-[#111111]">Verification</span>
-                <span className="text-[9px] text-[#737373]">NASA Metadata</span>
-              </div>
-            </div>
-          </div>
+        <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-[#E8E8E8] bg-white px-4 py-2.5 text-[11px] text-[#666666] xl:mb-0 xl:min-h-8 xl:shrink-0 xl:gap-x-4 xl:px-3 xl:py-1.5 xl:text-[9px]">
+          <span className="flex items-center gap-1.5"><HardDrive className="h-3.5 w-3.5 text-[#C94726]" />Registered local data: <strong className="text-[#222222]">{formatBytes(metrics.localDataBytes)}</strong></span>
+          <span className="flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5 text-[#C94726]" />Last source check: <strong className="text-[#222222]">{formatDate(metrics.lastSourceCheck)}</strong></span>
+          <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-[#C94726]" />Archive source verified ≠ product file verified</span>
         </div>
 
-        {/* Modal Triggers for Methods & Visual Assets */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setMethodsModalOpen(true)}
-            className="px-3 py-1.5 rounded-xl border border-[#EAEAEA] hover:border-[#C94726] hover:text-[#C94726] text-[11.5px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer bg-[#FAFAFA]"
-          >
-            <Code className="w-3.5 h-3.5" />
-            Methods & Formulas Registry
-          </button>
+        <div className="grid items-start gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-stretch xl:gap-3">
+          {filtersOpen && <Modal title="Filter source records" icon={<Filter className="h-4 w-4" />} onClose={() => setFiltersOpen(false)}>
+          <div className="mb-4 flex items-center gap-2">
+            <p className="text-[11px] text-[#777777]">Narrow records by mission, instrument, region, type, or verification state.</p>
+            {activeFilterCount > 0 && <span className="ml-auto shrink-0 rounded-full bg-[#FDF0EC] px-2 py-1 text-[10px] font-semibold text-[#B83E20]">{activeFilterCount} active</span>}
+          </div>
 
-          <button
-            onClick={() => setMediaTransparencyModalOpen(true)}
-            className="px-3 py-1.5 rounded-xl border border-[#EAEAEA] hover:border-[#C94726] hover:text-[#C94726] text-[11.5px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer bg-[#FAFAFA]"
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            Visual Assets & Media Transparency
-          </button>
-        </div>
-      </footer>
+          <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
+              <FacetGroup title={FACET_LABELS.missions} options={facets.missions} selected={draftFilters.missions} onToggle={(value) => toggleFacet('missions', value)} />
+              {facets.instruments.length > 0 && <FacetGroup title={FACET_LABELS.instruments} options={facets.instruments} selected={draftFilters.instruments} onToggle={(value) => toggleFacet('instruments', value)} />}
+              <FacetGroup title={FACET_LABELS.productTypes} options={facets.productTypes} selected={draftFilters.productTypes} onToggle={(value) => toggleFacet('productTypes', value)} />
+              <FacetGroup title={FACET_LABELS.regions} options={facets.regions} selected={draftFilters.regions} onToggle={(value) => toggleFacet('regions', value)} />
+              <FacetGroup title={FACET_LABELS.statuses} options={facets.statuses} selected={draftFilters.statuses} onToggle={(value) => toggleFacet('statuses', value)} />
 
-      {/* 5. Methods & Mathematical Formulas Registry Modal */}
-      {methodsModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-6">
-          <div className="bg-white rounded-3xl max-w-3xl w-full border border-[#EAEAEA] shadow-2xl p-6 flex flex-col gap-4 animate-in fade-in duration-200 max-h-[85vh] overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#F0F0F0] pb-3">
-              <div className="flex items-center gap-2">
-                <Code className="w-4 h-4 text-[#C94726]" />
-                <h3 className="text-[16px] font-bold text-[#111111]">
-                  Methods & Mathematical Formulations Registry
-                </h3>
-              </div>
-              <button
-                onClick={() => setMethodsModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#FAFAFA] hover:bg-[#F0F0F0] text-[#737373] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+              <fieldset className="border-t border-[#EFEFEF] pt-3">
+                <legend className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#333333]"><Ruler className="h-3.5 w-3.5 text-[#C94726]" />Spatial resolution</legend>
+                <input
+                  type="search"
+                  value={draftFilters.resolution}
+                  onChange={(event) => setDraftFilters((current) => ({ ...current, resolution: event.target.value }))}
+                  placeholder="Filter known resolution"
+                  aria-label="Filter by spatial resolution"
+                  className="w-full rounded-lg border border-[#E4E4E4] px-2.5 py-2 text-[11px] outline-none focus:border-[#C94726]"
+                />
+              </fieldset>
 
-            {/* Formula Tabs */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#F0F0F0] text-[11px] font-bold">
-              {[
-                'Horn Slope Algorithm',
-                'RMS Surface Roughness',
-                'Terrain Evidence Mask Score',
-                'A* Traverse Cost Function',
-                'Metabolic Travel Time Model'
-              ].map((tab, idx) => (
-                <button
-                  key={tab}
-                  onClick={() => setSelectedMethodTab(idx)}
-                  className={`px-3 py-1.5 rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
-                    selectedMethodTab === idx
-                      ? 'bg-[#C94726] text-white shadow-2xs'
-                      : 'bg-[#FAFAFA] text-[#666666] hover:text-[#111111]'
-                  }`}
+              <fieldset className="border-t border-[#EFEFEF] pt-3">
+                <legend className="mb-2 text-[12px] font-semibold text-[#333333]">Format</legend>
+                <select
+                  value={draftFilters.formats[0] ?? ''}
+                  onChange={(event) => setDraftFilters((current) => ({ ...current, formats: event.target.value ? [event.target.value] : [] }))}
+                  aria-label="Filter by data format"
+                  className="w-full rounded-lg border border-[#E4E4E4] bg-white px-2.5 py-2 text-[11px] outline-none focus:border-[#C94726]"
                 >
-                  {tab}
+                  <option value="">All / not specified</option>
+                  {facets.formats.map((format) => <option key={format} value={format}>{format}</option>)}
+                </select>
+              </fieldset>
+
+              <fieldset className="border-t border-[#EFEFEF] pt-3">
+                <legend className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#777777]"><CalendarDays className="h-3.5 w-3.5" />Acquisition date</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  <input aria-label="Acquired from" type="date" disabled={!hasAcquisitionDates} value={draftFilters.acquiredFrom} onChange={(event) => setDraftFilters((current) => ({ ...current, acquiredFrom: event.target.value }))} className="min-w-0 rounded-lg border border-[#E4E4E4] px-2 py-2 text-[10px] disabled:bg-[#F7F7F7]" />
+                  <input aria-label="Acquired to" type="date" disabled={!hasAcquisitionDates} value={draftFilters.acquiredTo} onChange={(event) => setDraftFilters((current) => ({ ...current, acquiredTo: event.target.value }))} className="min-w-0 rounded-lg border border-[#E4E4E4] px-2 py-2 text-[10px] disabled:bg-[#F7F7F7]" />
+                </div>
+                {!hasAcquisitionDates && <p className="mt-1.5 text-[10px] leading-relaxed text-[#858585]">No acquisition dates are verified for the currently selected records.</p>}
+              </fieldset>
+          </div>
+
+          <div className="mt-4 flex gap-2 border-t border-[#EFEFEF] pt-3">
+              <button onClick={applyFilters} className="flex-1 rounded-xl bg-[#C94726] px-3 py-2.5 text-[11px] font-bold text-white transition-colors hover:bg-[#B33B1D]">
+                Apply filters
+              </button>
+              <button onClick={resetFilters} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E5E5E5] px-3 py-2.5 text-[11px] font-semibold text-[#5E5E5E] hover:bg-[#FAFAFA]">
+                <RotateCcw className="h-3.5 w-3.5" />Reset
+              </button>
+          </div>
+          </Modal>}
+
+          <section className="min-w-0 rounded-2xl border border-[#E7E7E7] bg-white p-4 shadow-[0_3px_12px_rgba(17,17,17,0.035)] sm:p-5 xl:flex xl:min-h-0 xl:flex-col xl:overflow-hidden xl:p-4">
+            <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between xl:shrink-0">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C94726]">Source catalogue</p>
+                <h2 className="mt-0.5 text-[16px] font-bold">Records & archive collections</h2>
+                <p className="mt-0.5 text-[10px] text-[#777777]">Select a record to inspect its available provenance.</p>
+              </div>
+              <div className="flex w-full gap-2 sm:max-w-[440px]">
+                <label className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#858585]" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    placeholder="Search source records…"
+                    aria-label="Search data source records"
+                    className="w-full rounded-xl border border-[#E4E4E4] bg-white py-2.5 pl-9 pr-3 text-[11px] outline-none focus:border-[#C94726]"
+                  />
+                </label>
+                <button onClick={() => { setDraftFilters(appliedFilters); setFiltersOpen(true); }} className="flex shrink-0 items-center gap-1.5 rounded-xl border border-[#E4E4E4] bg-white px-3 text-[10px] font-semibold text-[#4F4F4F] hover:border-[#C94726] hover:text-[#B83E20]">
+                  <Filter className="h-3.5 w-3.5 text-[#C94726]" />Filter
+                  {activeFilterCount > 0 && <span className="rounded-full bg-[#FDF0EC] px-1.5 py-0.5 text-[9px] text-[#B83E20]">{activeFilterCount}</span>}
                 </button>
-              ))}
+              </div>
             </div>
 
-            {/* Tab Contents */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-3 bg-[#FAFAFA] rounded-2xl border border-[#EAEAEA] text-[12px] text-[#333333] space-y-3">
-              {selectedMethodTab === 0 && (
-                <>
-                  <h4 className="font-bold text-[#111111] text-[13px]">Horn (1981) Finite-Difference Slope Formulation</h4>
-                  <p>Slope is computed on 3×3 elevation grids using Horn’s weighted finite differences:</p>
-                  <pre className="p-3 bg-white rounded-xl border border-[#EAEAEA] font-mono text-[11px] text-[#C94726]">
-                    [dz/dx] = ((z_ne + 2*z_e + z_se) - (z_nw + 2*z_w + z_sw)) / (8 * cell_size)
-                    <br />
-                    [dz/dy] = ((z_nw + 2*z_n + z_ne) - (z_sw + 2*z_s + z_se)) / (8 * cell_size)
-                    <br />
-                    slope_deg = atan(sqrt([dz/dx]² + [dz/dy]²)) * (180 / π)
-                  </pre>
-                  <p className="text-[11px] text-[#737373]">
-                    Epistemic Tier: <strong className="text-[#34A853]">[DERIVED]</strong> Computed deterministically from USGS 1m DEM elevation nodes.
-                  </p>
-                </>
-              )}
+            <div className="mb-2 flex items-center justify-between border-b border-[#EEEEEE] pb-2 text-[10px] text-[#777777] xl:shrink-0">
+              <span><strong className="text-[#222222]">{filteredRecords.length}</strong> matching records</span>
+              {quickView !== 'all' && <button onClick={() => selectQuickView('all')} className="font-semibold text-[#B83E20] hover:underline">Clear metric filter</button>}
+            </div>
 
-              {selectedMethodTab === 1 && (
-                <>
-                  <h4 className="font-bold text-[#111111] text-[13px]">Root-Mean-Square (RMS) Elevation Residual Roughness</h4>
-                  <p>Roughness evaluates small-scale terrain waviness and boulder frequency across a moving kernel:</p>
-                  <pre className="p-3 bg-white rounded-xl border border-[#EAEAEA] font-mono text-[11px] text-[#C94726]">
-                    RMS = sqrt( (1/N) * Σ (z_i - z_mean)² )
-                  </pre>
-                  <p className="text-[11px] text-[#737373]">
-                    Epistemic Tier: <strong className="text-[#34A853]">[DERIVED]</strong> Quantifies rock density and obstacle avoidance cost.
-                  </p>
-                </>
-              )}
+            {visibleRecords.length === 0 ? (
+              <div className="flex min-h-[260px] flex-col items-center justify-center px-6 text-center">
+                <Search className="mb-3 h-7 w-7 text-[#B8B8B8]" />
+                <h3 className="text-[14px] font-semibold">No source records match</h3>
+                <p className="mt-1 max-w-sm text-[11px] leading-relaxed text-[#777777]">Try a different search or clear some filters. The catalogue only contains records with a source-backed basis.</p>
+                <button onClick={resetFilters} className="mt-3 rounded-lg border border-[#E5E5E5] px-3 py-2 text-[11px] font-semibold hover:bg-[#FAFAFA]">Reset search and filters</button>
+              </div>
+            ) : (
+              <div className="overflow-x-auto xl:min-h-0 xl:flex-1 xl:overflow-auto">
+                <table className="w-full min-w-[620px] border-collapse text-left xl:h-full xl:min-w-0 xl:table-fixed">
+                  <thead>
+                    <tr className="border-b border-[#EEEEEE] text-[9px] font-semibold uppercase tracking-wide text-[#858585]">
+                      <th className="px-2 py-2 text-[10px]">Record</th>
+                      <th className="px-2 py-2 text-[10px]">Mission / instrument</th>
+                      <th className="px-2 py-2 text-[10px]">Type / region</th>
+                      <th className="px-2 py-2 text-[10px]">Record status</th>
+                      <th className="px-2 py-2" aria-label="Open record details" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleRecords.map((record) => {
+                      const isSelected = record.id === selectedId;
+                      return (
+                        <tr
+                          key={record.id}
+                          onClick={() => setSelectedId(record.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              setSelectedId(record.id);
+                            }
+                          }}
+                          tabIndex={0}
+                          aria-selected={isSelected}
+                          className={`cursor-pointer border-b border-[#F0F0F0] outline-none transition-colors hover:bg-[#FCF8F6] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C94726] ${isSelected ? 'bg-[#FDF7F5]' : ''}`}
+                        >
+                          <td className="px-2 py-3 align-middle">
+                            <div className="flex items-start gap-2.5">
+                              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#EEE8E5] bg-[#FDF6F3] text-[#C94726]">
+                                {record.recordKind === 'product' ? <Ruler className="h-4 w-4" /> : record.recordKind === 'collection' ? <Layers className="h-4 w-4" /> : <Database className="h-4 w-4" />}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-[12px] font-semibold leading-snug text-[#222222]">{record.title}</span>
+                                <span className="mt-0.5 block text-[10px] text-[#828282]">{record.recordKind === 'product' ? 'Product record' : record.recordKind === 'collection' ? 'Collection record' : 'Archive listing'}</span>
+                              </span>
+                            </div>
+                          </td>
+                          <td className="max-w-[170px] px-2 py-3 align-middle">
+                            <span className="block text-[11px] font-medium leading-snug text-[#3F3F3F]">{record.mission.join(', ')}</span>
+                            <span className="mt-1 block text-[10px] leading-snug text-[#858585]">{record.instruments.length ? record.instruments.join(', ') : 'Instrument not selected'}</span>
+                          </td>
+                          <td className="max-w-[150px] px-2 py-3 align-middle">
+                            <span className="block text-[11px] text-[#3F3F3F]">{record.productType}</span>
+                            <span className="mt-1 block text-[10px] leading-snug text-[#858585]">{record.region.join('; ')}</span>
+                          </td>
+                          <td className="px-2 py-3 align-middle">
+                            <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${record.catalogMetadataStatus === 'checked' ? 'bg-[#EEF6F0] text-[#28633B]' : 'bg-[#FFF6E8] text-[#8A5A10]'}`}>
+                              {record.catalogMetadataStatus === 'checked' ? 'Catalog metadata checked' : 'Product selection pending'}
+                            </span>
+                            <span className="mt-1 block text-[10px] text-[#858585]">{record.downloaded ? 'Downloaded' : 'Not downloaded locally'}</span>
+                          </td>
+                          <td className="px-2 py-3 text-right align-middle"><ChevronRight className="inline h-4 w-4 text-[#999999]" /></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-              {selectedMethodTab === 2 && (
-                <>
-                  <h4 className="font-bold text-[#111111] text-[13px]">Terrain Evidence Mask (TEM) Composite Uncertainty Formula</h4>
-                  <p>Calculates spatial elevation provenance score $S_u$ based on native instrument resolution:</p>
-                  <pre className="p-3 bg-white rounded-xl border border-[#EAEAEA] font-mono text-[11px] text-[#C94726]">
-                    S_u = 0.5 * (1 - G_k / 3) + 0.3 * (1 - min(1, RMS/0.5)) + 0.2 * (1 - slope/30)
-                  </pre>
-                  <p className="text-[11px] text-[#737373]">
-                    Epistemic Tier: <strong className="text-[#34A853]">[DERIVED]</strong> Grades: Grade 0 (HiRISE 0.25m), Grade 1 (CTX 6m), Grade 2 (HRSC 12.5m), Grade 3 (MOLA 463m).
-                  </p>
-                </>
-              )}
+            <div className="mt-2 flex items-center justify-between border-t border-[#EEEEEE] pt-2 text-[10px] text-[#777777] xl:shrink-0">
+              <span>Page {page} of {pageCount}</span>
+              <div className="flex gap-1">
+                <button aria-label="Previous page" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-lg border border-[#E5E5E5] p-1.5 disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" /></button>
+                <button aria-label="Next page" disabled={page >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))} className="rounded-lg border border-[#E5E5E5] p-1.5 disabled:opacity-40"><ChevronRight className="h-3.5 w-3.5" /></button>
+              </div>
+            </div>
+          </section>
 
-              {selectedMethodTab === 3 && (
-                <>
-                  <h4 className="font-bold text-[#111111] text-[13px]">A* Pathfinding Multicriteria Cost Formulation</h4>
-                  <p>Traverse optimization minimizes human metabolic expenditure and hazard risk:</p>
-                  <pre className="p-3 bg-white rounded-xl border border-[#EAEAEA] font-mono text-[11px] text-[#C94726]">
-                    Cost = w_d * distance + w_s * exp(slope / 10) + w_r * RMS + w_u * (1 - TEM_score)
-                  </pre>
-                  <p className="text-[11px] text-[#737373]">
-                    Epistemic Tier: <strong className="text-[#C94726]">[SIMULATED]</strong> Weights assumed based on NASA HIDH safety margins.
-                  </p>
-                </>
-              )}
+          <aside className="min-w-0 rounded-2xl border border-[#E7E7E7] bg-white p-3.5 shadow-[0_3px_12px_rgba(17,17,17,0.035)] xl:flex xl:min-h-0 xl:flex-col xl:overflow-hidden">
+            <div className="mb-3 flex shrink-0 items-center gap-2 border-b border-[#EEEEEE] pb-2.5">
+              <Database className="h-4 w-4 text-[#C94726]" />
+              <h2 className="text-[13px] font-bold">Selected record</h2>
+            </div>
 
-              {selectedMethodTab === 4 && (
-                <>
-                  <h4 className="font-bold text-[#111111] text-[13px]">Santee et al. (2001) / NASA HIDH Marswalk Speed & Energy</h4>
-                  <p>Accounts for Martian gravity (0.38g) and spacesuit inertia on incline velocity:</p>
-                  <pre className="p-3 bg-white rounded-xl border border-[#EAEAEA] font-mono text-[11px] text-[#C94726]">
-                    v(θ) = v_0 * exp(-3.5 * |tan(θ) + 0.05|) * k_mars
-                    <br />
-                    T_traverse = Σ (Δd_i / v(θ_i))
-                  </pre>
-                  <p className="text-[11px] text-[#737373]">
-                    Epistemic Tier: <strong className="text-[#FBBF24]">[ASSUMED & SIMULATED]</strong> Calibrated with Apollo 1/6g lunar field studies.
-                  </p>
-                </>
-              )}
+            {selectedRecord ? (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <div className="min-h-0 flex-1 space-y-2 overflow-hidden">
+                  <div>
+                    <span className="inline-flex rounded-full border border-[#EAEAEA] bg-[#FAFAFA] px-2 py-1 text-[8px] font-semibold uppercase tracking-wide text-[#696969]">{selectedRecord.recordKind}</span>
+                    <h3 className="mt-1.5 text-[14px] font-bold leading-snug">{selectedRecord.title}</h3>
+                    <p className="mt-1 text-[10px] leading-relaxed text-[#6F6F6F]">{selectedRecord.summary}</p>
+                  </div>
+                  <div className="rounded-xl border border-[#E8EEE8] bg-[#F8FBF8] px-2.5 py-2">
+                    <div className="flex items-center gap-1.5 text-[10px] font-semibold text-[#315D3E]">
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {selectedRecord.catalogMetadataStatus === 'checked' ? 'Catalog metadata checked' : 'Archive source checked'}
+                    </div>
+                    <p className="mt-1 text-[9px] leading-relaxed text-[#5F6C61]">{selectedRecord.sourceVerificationEvidence}</p>
+                    <p className="mt-1 text-[9px] text-[#777777]">Checked {formatDate(selectedRecord.sourceCheckedAt)} · Product file not inspected</p>
+                  </div>
+                  <dl className="space-y-2">
+                    <InfoRow label="Mission" value={selectedRecord.mission.join(', ')} />
+                    <InfoRow label="Instrument" value={selectedRecord.instruments.join(', ') || null} />
+                    <InfoRow label="Region" value={selectedRecord.region.join('; ')} />
+                    <InfoRow label="Spatial resolution" value={selectedRecord.spatialResolution} />
+                    {selectedRecord.resolutionBasis && <p className="rounded-lg bg-[#FAFAFA] px-2 py-1.5 text-[9px] leading-relaxed text-[#6F6F6F]">{selectedRecord.resolutionBasis}</p>}
+                    <InfoRow label="Product type" value={selectedRecord.productType} />
+                    <InfoRow label="Archive node" value={selectedRecord.archiveNode} />
+                  </dl>
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    {[
+                      { label: 'Downloaded', complete: selectedRecord.downloaded, icon: <HardDrive className="h-3 w-3" /> },
+                      { label: 'File inspected', complete: selectedRecord.productFileInspected, icon: <ShieldCheck className="h-3 w-3" /> },
+                      { label: 'Processed', complete: selectedRecord.processed, icon: <Activity className="h-3 w-3" /> },
+                      { label: 'Integrated', complete: selectedRecord.integrated, icon: <Layers className="h-3 w-3" /> },
+                    ].map((status) => (
+                      <div key={status.label} className="flex items-center justify-between gap-1 rounded-lg border border-[#EEEEEE] bg-[#FAFAFA] px-2 py-1.5">
+                        <span className="flex min-w-0 items-center gap-1 text-[9px] text-[#666666]">{status.icon}<span className="truncate">{status.label}</span></span>
+                        <span className={`shrink-0 text-[9px] font-semibold ${status.complete ? 'text-[#28633B]' : 'text-[#8A5A10]'}`}>{status.complete ? 'Yes' : 'No'}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-2 grid shrink-0 grid-cols-2 gap-2 border-t border-[#EEEEEE] pt-2">
+                  <a href={selectedRecord.sourceUrl} target="_blank" rel="noreferrer" className="col-span-2 flex items-center justify-center gap-1.5 rounded-lg bg-[#C94726] px-2 py-2 text-[10px] font-bold text-white hover:bg-[#B33B1D]">
+                    Open source record <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <button onClick={() => setDetailsOpen(true)} className="flex items-center justify-center gap-1.5 rounded-lg border border-[#E4E4E4] px-2 py-2 text-[9px] font-semibold text-[#333333] hover:bg-[#FAFAFA]">
+                    <FileText className="h-3 w-3" />Full details
+                  </button>
+                  <button onClick={() => exportProvenance(selectedRecord)} className="flex items-center justify-center gap-1.5 rounded-lg border border-[#E4E4E4] px-2 py-2 text-[9px] font-semibold text-[#333333] hover:bg-[#FAFAFA]">
+                    <FileJson className="h-3 w-3" />Export JSON
+                  </button>
+                  {(selectedRecord.productId || selectedRecord.collectionId) && <button onClick={() => void copyIdentifier(selectedRecord)} className="col-span-2 flex items-center justify-center gap-1.5 rounded-lg border border-[#E4E4E4] px-2 py-2 text-[9px] font-semibold text-[#333333] hover:bg-[#FAFAFA]">
+                    <Copy className="h-3 w-3" />Copy {selectedRecord.productId ? 'product ID' : 'collection ID'}
+                  </button>}
+                  {feedback && <p role="status" className="col-span-2 text-center text-[9px] text-[#686868]">{feedback}</p>}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#777777]">Select a source record to inspect its metadata.</p>
+            )}
+          </aside>
+        </div>
+
+        <footer className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[9px] text-[#858585] xl:mt-0 xl:shrink-0">
+          <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />Source links open official archive or catalog pages.</span>
+          <span>Unknown values remain unavailable; archive-level checks do not verify individual files.</span>
+        </footer>
+      </main>
+
+      {detailsOpen && selectedRecord && (
+        <Modal title="Complete source record" icon={<FileText className="h-4 w-4" />} onClose={() => setDetailsOpen(false)}>
+          <div className="space-y-4">
+            <div>
+              <span className="inline-flex rounded-full border border-[#EAEAEA] bg-[#FAFAFA] px-2 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#696969]">{selectedRecord.recordKind}</span>
+              <h3 className="mt-2 text-[18px] font-bold">{selectedRecord.title}</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[#6F6F6F]">{selectedRecord.summary}</p>
+            </div>
+            <div className="rounded-xl border border-[#E8EEE8] bg-[#F8FBF8] p-3">
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-[#315D3E]"><ShieldCheck className="h-4 w-4" />{selectedRecord.catalogMetadataStatus === 'checked' ? 'Catalog metadata checked' : 'Archive source checked'}</div>
+              <p className="mt-1.5 text-[10px] leading-relaxed text-[#5F6C61]">{selectedRecord.sourceVerificationEvidence}</p>
+              <p className="mt-1 text-[9px] text-[#777777]">Checked {formatDate(selectedRecord.sourceCheckedAt)} · Product file not inspected</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <section className="space-y-2 rounded-xl border border-[#EAEAEA] p-3">
+                <h4 className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#858585]">Identity & mission</h4>
+                <dl className="space-y-2">
+                  <InfoRow label="Mission" value={selectedRecord.mission.join(', ')} />
+                  <InfoRow label="Instrument" value={selectedRecord.instruments.join(', ') || null} />
+                  <InfoRow label="Product ID" value={selectedRecord.productId} />
+                  <InfoRow label="Collection ID" value={selectedRecord.collectionId} />
+                  <InfoRow label="Archive node" value={selectedRecord.archiveNode} />
+                  <InfoRow label="Product type" value={selectedRecord.productType} />
+                </dl>
+              </section>
+              <section className="space-y-2 rounded-xl border border-[#EAEAEA] p-3">
+                <h4 className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#858585]">Scientific metadata</h4>
+                <dl className="space-y-2">
+                  <InfoRow label="Acquisition / sol" value={selectedRecord.acquiredOn ? formatDate(selectedRecord.acquiredOn) : null} />
+                  <InfoRow label="Region" value={selectedRecord.region.join('; ')} />
+                  <InfoRow label="Spatial resolution" value={selectedRecord.spatialResolution} />
+                  <InfoRow label="Resolution note" value={selectedRecord.resolutionBasis} />
+                  <InfoRow label="Coordinate reference" value={selectedRecord.crs} />
+                  <InfoRow label="Vertical datum" value={selectedRecord.verticalDatum} />
+                  <InfoRow label="Processing level" value={selectedRecord.processingLevel} />
+                  <InfoRow label="Original format" value={selectedRecord.format} />
+                  <InfoRow label="Original file size" value={selectedRecord.fileSizeBytes === null ? null : formatBytes(selectedRecord.fileSizeBytes)} />
+                  <InfoRow label="Licence" value={selectedRecord.license} />
+                </dl>
+              </section>
+              <section className="space-y-2 rounded-xl border border-[#EAEAEA] p-3">
+                <h4 className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#858585]">Local availability & lineage</h4>
+                <dl className="space-y-2">
+                  <InfoRow label="Local file" value={selectedRecord.localPath} />
+                  <InfoRow label="Downloaded" value={selectedRecord.downloaded ? formatDate(selectedRecord.downloadedAt) : 'No'} />
+                  <InfoRow label="Product file inspected" value={selectedRecord.productFileInspected ? 'Yes' : 'No'} />
+                  <InfoRow label="Processed / integrated" value={`${selectedRecord.processed ? 'Processed' : 'Not processed'} / ${selectedRecord.integrated ? 'Integrated' : 'Not integrated'}`} />
+                </dl>
+                <p className="rounded-lg bg-[#FAFAFA] px-2.5 py-2 text-[10px] leading-relaxed text-[#6F6F6F]">No local scientific preview or processed output is registered for this record. No download action is offered.</p>
+              </section>
+              <section className="space-y-2 rounded-xl border border-[#EAEAEA] p-3">
+                <h4 className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#858585]">Limitations & attribution</h4>
+                <ul className="list-disc space-y-1 pl-4 text-[10px] leading-relaxed text-[#6A6A6A]">
+                  {selectedRecord.knownLimitations.map((limitation) => <li key={limitation}>{limitation}</li>)}
+                </ul>
+                <InfoRow label="Attribution" value={selectedRecord.attribution} />
+              </section>
+            </div>
+            <div className="flex flex-wrap gap-2 border-t border-[#EEEEEE] pt-3">
+              <a href={selectedRecord.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-lg bg-[#C94726] px-3 py-2 text-[10px] font-bold text-white hover:bg-[#B33B1D]">Open source record <ExternalLink className="h-3 w-3" /></a>
+              {selectedRecord.documentationUrl && <a href={selectedRecord.documentationUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-lg border border-[#E4E4E4] px-3 py-2 text-[10px] font-semibold text-[#333333] hover:bg-[#FAFAFA]">Open documentation <ExternalLink className="h-3 w-3" /></a>}
+              <button onClick={() => exportProvenance(selectedRecord)} className="flex items-center gap-1.5 rounded-lg border border-[#E4E4E4] px-3 py-2 text-[10px] font-semibold text-[#333333] hover:bg-[#FAFAFA]"><FileJson className="h-3 w-3" />Export provenance JSON</button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
-      {/* 6. Visual Assets & Media Transparency Modal */}
-      {mediaTransparencyModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-6">
-          <div className="bg-white rounded-3xl max-w-3xl w-full border border-[#EAEAEA] shadow-2xl p-6 flex flex-col gap-4 animate-in fade-in duration-200 max-h-[85vh] overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#F0F0F0] pb-3">
-              <div className="flex items-center gap-2">
-                <ImageIcon className="w-4 h-4 text-[#C94726]" />
-                <h3 className="text-[16px] font-bold text-[#111111]">
-                  Visual Assets & Media Transparency Register
-                </h3>
-              </div>
-              <button
-                onClick={() => setMediaTransparencyModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#FAFAFA] hover:bg-[#F0F0F0] text-[#737373] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto custom-scrollbar space-y-3 text-[12px]">
-              <div className="p-3 rounded-2xl bg-[#E6F4EA] border border-[#CEEAD6] text-[#137333]">
-                <strong>Scientific Integrity Policy:</strong> All 3D planetary models, rover geometries, orbital elevation mosaics, and Mars landscape visualizations used in ANGARAK are documented below with their authentic origin and licensing.
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-xl border border-[#EAEAEA] bg-[#FAFAFA] flex flex-col gap-1">
-                  <span className="font-bold text-[#111111]">Curiosity Rover (MSL) 3D Model</span>
-                  <span className="text-[11px] text-[#737373]">File: curiosity-rover.glb</span>
-                  <span className="text-[10px] text-[#34A853] font-bold">[AUTHENTIC NASA 3D RESOURCES]</span>
-                  <p className="text-[10.5px] text-[#555555]">
-                    Original MSL Curiosity rover geometry derived from NASA 3D model #24584 with authentic mast, ChemCam LIBS turret, APXS, and mobility suspension.
-                  </p>
+      {methodsOpen && (
+        <Modal title="Methods & Formulas Registry" icon={<Activity className="h-4 w-4" />} onClose={() => setMethodsOpen(false)}>
+          <p className="mb-4 rounded-xl border border-[#EFE1DB] bg-[#FDF8F6] p-3 text-[11px] leading-relaxed text-[#675E5A]">
+            This registry separates documented specifications from calculations actually run. No local NASA rasters or waypoint exports were found; entries marked not executed must not be interpreted as measured or derived ANGARAK outputs.
+          </p>
+          <div className="space-y-3">
+            {METHODS.map((method) => (
+              <article key={method.name} className="rounded-xl border border-[#E9E9E9] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-[13px] font-bold">{method.name}</h3>
+                  <span className="rounded-full bg-[#FFF5E7] px-2 py-1 text-[9px] font-semibold text-[#8A5A10]">{method.status}</span>
                 </div>
-
-                <div className="p-3 rounded-xl border border-[#EAEAEA] bg-[#FAFAFA] flex flex-col gap-1">
-                  <span className="font-bold text-[#111111]">Gale Crater Terrain 3D Model</span>
-                  <span className="text-[11px] text-[#737373]">File: gale_crater_mars.glb</span>
-                  <span className="text-[10px] text-[#34A853] font-bold">[AUTHENTIC USGS DEM DERIVED]</span>
-                  <p className="text-[10.5px] text-[#555555]">
-                    Generated from USGS MSL Gale Mosaic v3 combining HiRISE and CTX stereo photogrammetry with 1.0 m/px spatial resolution.
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl border border-[#EAEAEA] bg-[#FAFAFA] flex flex-col gap-1">
-                  <span className="font-bold text-[#111111]">Mars Globe 3D Model</span>
-                  <span className="text-[11px] text-[#737373]">File: mars-globe.glb</span>
-                  <span className="text-[10px] text-[#34A853] font-bold">[NASA MOLA / VIKING MDIM 2.1]</span>
-                  <p className="text-[10.5px] text-[#555555]">
-                    Planetary sphere textured with authentic USGS/NASA global albedo mosaic and MOLA elevation displacement map.
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl border border-[#EAEAEA] bg-[#FAFAFA] flex flex-col gap-1">
-                  <span className="font-bold text-[#111111]">Astronaut EVA 3D Model</span>
-                  <span className="text-[11px] text-[#737373]">File: astronaut.glb</span>
-                  <span className="text-[10px] text-[#F97316] font-bold">[SIMULATED EXPLORER VISUAL]</span>
-                  <p className="text-[10.5px] text-[#555555]">
-                    Spacesuit model representing simulated future human Marswalk exploration under NASA HIDH ergonomic standards.
-                  </p>
-                </div>
-              </div>
-            </div>
+                <dl className="mt-3 grid gap-x-5 gap-y-2 text-[10px] sm:grid-cols-2">
+                  <InfoRow label="Input dataset" value={method.input} />
+                  <InfoRow label="Original source" value={method.source} />
+                  <InfoRow label="Formula / method" value={method.method} />
+                  <InfoRow label="Parameters" value={method.parameters} />
+                  <InfoRow label="Output" value={method.output} />
+                  <InfoRow label="Units" value={method.units} />
+                  <InfoRow label="Limitations" value={method.limitations} />
+                </dl>
+              </article>
+            ))}
           </div>
-        </div>
+        </Modal>
+      )}
+
+      {mediaOpen && (
+        <Modal title="Visual Assets & Media Transparency" icon={<ImageIcon className="h-4 w-4" />} onClose={() => setMediaOpen(false)}>
+          <p className="mb-4 rounded-xl border border-[#EFE1DB] bg-[#FDF8F6] p-3 text-[11px] leading-relaxed text-[#675E5A]">
+            No local scientific raster is connected as a dataset preview. The listed raster-looking files are excluded from evidence until their product lineage and processing manifests are documented. Illustrations are not NASA observations.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[580px] text-left">
+              <thead>
+                <tr className="border-b border-[#EAEAEA] text-[9px] uppercase tracking-wide text-[#858585]">
+                  <th className="px-2 py-2">Workspace asset</th>
+                  <th className="px-2 py-2">Type</th>
+                  <th className="px-2 py-2">Provenance & permitted interpretation</th>
+                </tr>
+              </thead>
+              <tbody>
+                {MEDIA_ASSETS.map((asset) => (
+                  <tr key={asset.file} className="border-b border-[#F0F0F0] align-top">
+                    <td className="px-2 py-3 font-mono text-[9px] leading-relaxed text-[#333333]">{asset.file}</td>
+                    <td className="px-2 py-3 text-[10px] text-[#555555]">{asset.kind}</td>
+                    <td className="px-2 py-3 text-[10px] leading-relaxed text-[#6B6B6B]">{asset.provenance}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-4 text-[10px] text-[#777777]">No new AI-generated illustrations were created or linked to scientific products for this catalogue.</p>
+        </Modal>
       )}
     </div>
   );
 };
+
+interface InfoRowProps {
+  label: string;
+  value: string | null;
+}
+
+const InfoRow: React.FC<InfoRowProps> = ({ label, value }) => (
+  <div className="grid grid-cols-[minmax(90px,0.8fr)_minmax(0,1.2fr)] gap-2 text-[10px] leading-relaxed">
+    <dt className="text-[#858585]">{label}</dt>
+    <dd className="break-words text-right font-medium text-[#383838]">{value ?? 'Not available in checked source metadata'}</dd>
+  </div>
+);

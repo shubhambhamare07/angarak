@@ -1,18 +1,16 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { PlanetaryProfile } from '../components/PlanetaryProfile';
+import { FeaturedGaleCard } from '../components/FeaturedGaleCard';
 import { 
   Play, 
   Layers, 
   Route as RouteIcon, 
-  Crosshair, 
-  ArrowRight
+  Crosshair
 } from 'lucide-react';
 
 export const HomePage: React.FC = () => {
-  const navigate = useNavigate();
-
   return (
     <div className="h-screen max-h-screen overflow-hidden bg-white text-[#111111] flex flex-col antialiased font-sans select-none relative">
       {/* 1. Global Consistent Header */}
@@ -87,20 +85,20 @@ export const HomePage: React.FC = () => {
               </div>
 
               {/* Three Product Feature Indicators */}
-              <div className="grid grid-cols-3 gap-3 pt-3 border-t border-[#EAEAEA] max-w-[490px]">
+              <div className="grid grid-cols-1 gap-2.5 border-t border-[#EAEAEA] max-w-[490px] pt-3">
                 {/* Feature 1: Real NASA Data */}
                 <Link 
                   to="/data" 
-                  className="group flex items-start gap-2 text-left transition-all hover:-translate-y-0.5 cursor-pointer"
+                  className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[#E8E8E8] bg-white px-3.5 py-3 text-left shadow-[0_3px_10px_rgba(17,17,17,0.045)] transition-all hover:-translate-y-0.5 hover:border-[#D9D9D9] hover:shadow-[0_6px_16px_rgba(17,17,17,0.08)]"
                 >
-                  <div className="mt-0.5 text-[#C94726] group-hover:scale-110 transition-transform shrink-0">
-                    <Layers className="w-4 h-4" />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FDF3F0] text-[#C94726] transition-colors group-hover:bg-[#FBE9E4]">
+                    <Layers className="h-[18px] w-[18px]" strokeWidth={1.8} />
                   </div>
-                  <div>
-                    <h2 className="font-bold text-[12.5px] text-[#111111] leading-tight group-hover:text-[#C94726] transition-colors">
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-[14px] text-[#111111] leading-tight group-hover:text-[#C94726] transition-colors">
                       Real NASA Data
                     </h2>
-                    <p className="text-[10.5px] text-[#737373] leading-tight mt-0.5">
+                    <p className="text-[11.5px] text-[#737373] leading-tight mt-1">
                       Orbital & Rover Missions
                     </p>
                   </div>
@@ -109,16 +107,16 @@ export const HomePage: React.FC = () => {
                 {/* Feature 2: Terrain-Aware */}
                 <Link 
                   to="/terrain" 
-                  className="group flex items-start gap-2 text-left transition-all hover:-translate-y-0.5 cursor-pointer"
+                  className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[#E8E8E8] bg-white px-3.5 py-3 text-left shadow-[0_3px_10px_rgba(17,17,17,0.045)] transition-all hover:-translate-y-0.5 hover:border-[#D9D9D9] hover:shadow-[0_6px_16px_rgba(17,17,17,0.08)]"
                 >
-                  <div className="mt-0.5 text-[#C94726] group-hover:scale-110 transition-transform shrink-0">
-                    <RouteIcon className="w-4 h-4" />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FDF3F0] text-[#C94726] transition-colors group-hover:bg-[#FBE9E4]">
+                    <RouteIcon className="h-[18px] w-[18px]" strokeWidth={1.8} />
                   </div>
-                  <div>
-                    <h2 className="font-bold text-[12.5px] text-[#111111] leading-tight group-hover:text-[#C94726] transition-colors">
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-[14px] text-[#111111] leading-tight group-hover:text-[#C94726] transition-colors">
                       Terrain-Aware
                     </h2>
-                    <p className="text-[10.5px] text-[#737373] leading-tight mt-0.5">
+                    <p className="text-[11.5px] text-[#737373] leading-tight mt-1">
                       Evidence-Guided Routes
                     </p>
                   </div>
@@ -127,16 +125,16 @@ export const HomePage: React.FC = () => {
                 {/* Feature 3: Curiosity Validated */}
                 <Link 
                   to="/rover-replay" 
-                  className="group flex items-start gap-2 text-left transition-all hover:-translate-y-0.5 cursor-pointer"
+                  className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[#E8E8E8] bg-white px-3.5 py-3 text-left shadow-[0_3px_10px_rgba(17,17,17,0.045)] transition-all hover:-translate-y-0.5 hover:border-[#D9D9D9] hover:shadow-[0_6px_16px_rgba(17,17,17,0.08)]"
                 >
-                  <div className="mt-0.5 text-[#C94726] group-hover:scale-110 transition-transform shrink-0">
-                    <Crosshair className="w-4 h-4" />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FDF3F0] text-[#C94726] transition-colors group-hover:bg-[#FBE9E4]">
+                    <Crosshair className="h-[18px] w-[18px]" strokeWidth={1.8} />
                   </div>
-                  <div>
-                    <h2 className="font-bold text-[12.5px] text-[#111111] leading-tight group-hover:text-[#C94726] transition-colors">
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-[14px] text-[#111111] leading-tight group-hover:text-[#C94726] transition-colors">
                       Curiosity Validated
                     </h2>
-                    <p className="text-[10.5px] text-[#737373] leading-tight mt-0.5">
+                    <p className="text-[11.5px] text-[#737373] leading-tight mt-1">
                       Ground-Truth Replay
                     </p>
                   </div>
@@ -150,7 +148,7 @@ export const HomePage: React.FC = () => {
 
             {/* Right Mars Profile Column (Cols 11 to 12) */}
             <div className="hidden lg:block lg:col-span-2 pt-2 flex justify-end">
-              <div className="bg-white/90 backdrop-blur-md rounded-2xl border border-[#EAEAEA] p-3.5 shadow-xs w-full max-w-[210px] ml-auto">
+              <div className="w-full max-w-[230px] ml-auto rounded-[18px] border border-[#E8E8E8] bg-white px-4 py-4 shadow-[0_8px_24px_rgba(17,17,17,0.06)]">
                 <PlanetaryProfile />
               </div>
             </div>
@@ -159,35 +157,7 @@ export const HomePage: React.FC = () => {
 
           {/* Lower Hero Foreground Layer: Featured Destination Card (Left) */}
           <div className="relative w-full flex items-end justify-between pb-5 z-20">
-            {/* Featured Gale Crater Card (Lower-Left Foreground) */}
-            <div 
-              onClick={() => navigate('/explore')}
-              className="w-full max-w-[480px] bg-white/95 backdrop-blur-md rounded-2xl border border-[#EAEAEA] shadow-md hover:shadow-lg p-3 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex items-center gap-3.5 group"
-            >
-              <div className="w-24 h-16 rounded-xl overflow-hidden shrink-0 border border-[#EAEAEA]">
-                <img 
-                  src="/images/gale-crater-aerial.png" 
-                  alt="Gale Crater Aerial" 
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" 
-                />
-              </div>
-
-              <div className="flex-1 min-w-0 flex flex-col text-left">
-                <span className="text-[10px] font-bold text-[#C94726] uppercase font-mono tracking-wider">
-                  Featured Destination
-                </span>
-                <h3 className="text-[15px] font-extrabold text-[#111111] leading-tight group-hover:text-[#C94726] transition-colors">
-                  Gale Crater
-                </h3>
-                <p className="text-[11.5px] text-[#666666] leading-snug line-clamp-1 mt-0.5">
-                  A world-class natural laboratory with a rich record of past water and habitability.
-                </p>
-              </div>
-
-              <div className="w-8 h-8 rounded-full bg-[#FAFAFA] border border-[#EAEAEA] group-hover:bg-[#C94726] group-hover:text-white group-hover:border-[#C94726] flex items-center justify-center shrink-0 transition-colors shadow-2xs">
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
-              </div>
-            </div>
+            <FeaturedGaleCard />
 
             {/* Astronaut & Rover are situated in the background artwork on the right */}
           </div>

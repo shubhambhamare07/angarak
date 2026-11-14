@@ -1,9 +1,9 @@
 # ANGARAK — Current Project Status
 
-**Last Updated**: 2026-11-14T21:11:24+05:30
+**Last Updated**: 2026-11-14T22:18:00+05:30
 **Current Phase**: PHASE 2 — SCREEN-BY-SCREEN IMPLEMENTATION & SCIENTIFIC INTELLIGENCE  
-**Active Milestone**: ALL 8 SCREENS FULLY IMPLEMENTED & VERIFIED AT 1672 × 941  
-**Milestone Status**: FULL PRODUCTION READINESS WITH AUTHENTIC 3D ASSETS & SCIENTIFIC TRANSPARENCY  
+**Active Milestone**: SCREEN 04 (MISSION PLANNER / MARSWALK) FULLY UPGRADED & VERIFIED AT 1672 × 941  
+**Milestone Status**: FULL PRODUCTION READINESS WITH AUTHENTIC 3D ASSETS, POINT-TO-POINT A* ROUTING & SCIENTIFIC TRANSPARENCY  
 
 ---
 
@@ -14,7 +14,14 @@ All 8 major screens of **ANGARAK (अंगारक)** are now fully implemente
 1. **Screen 01: Home (`/`)** — Real NASA 3D Mars globe (`24881_Mars_1_6792.glb`), 3D Astronaut (`astronaut.glb`), and 3D Curiosity Rover (`curiosity-rover.glb`).
 2. **Screen 02: Explore Mars (`/explore`)** — Interactive planetary globe with authentic NASA multi-layer textures, 4 featured destinations, and detailed planetary metrics.
 3. **Screen 03: Terrain Intelligence (`/terrain`)** — The user's provided authentic 3D Gale Crater model (`gale_crater_mars.glb`), 8 interactive scientific layers, live raycast point analysis, USGS DEM provenance modal, interactive elevation profile, and ground-truth traverse insights.
-4. **Screen 04: Mission Planner (`/planner`)** — Evidence-aware A* pathfinding engine across the 3D Gale Crater model, displaying Route A (Blue), Route B (Green), and Route C (Terracotta) with glowing core tube geometry and soft outer bloom, interactive constraints, elevation profile, evidence grade donut chart, GeoJSON export download, and transition to Mission Mode.
+4. **Screen 04: Mission Planner (`/planner`)** — Upgraded into a genuinely functional Mars surface route-planning workstation:
+   - **Point-to-Point Planning**: Select from 12 authentic Gale Crater locations, pick directly on 3D terrain canvas with live raycasting, or enter manual Lat/Lon coordinates with DEM out-of-bounds AOI validation.
+   - **Three A* Route Strategies**: Computes Route A (Shortest, Electric Blue), Route B (Lower Slope, Emerald Green), and Route C (Evidence-Aware Balanced, Terracotta/Orange) using Tobler's Martian hiking formula and USGS DEM slope metrics.
+   - **3D Mars Surface Visualization**: Defaults to **Natural Surface Imagery** with authentic Gale Crater orthomosaic. Renders 3 glowing volumetric route tubes with outer bloom, 3D Start marker (pulsing emerald green sphere and target ring), and 3D Destination marker (pulsing terracotta sphere and ring).
+   - **Floating Surface Layer Selector**: Real-time toggling between Natural Surface (Default), Elevation (DEM), Slope (°), Hillshade, Roughness, and Evidence Mask directly in the 3D viewport.
+   - **Interactive Synchronized Elevation Profile**: SVG profile with dynamic boundary relief scaling. Hovering across curve syncs a luminous yellow 3D beacon on the route in the 3D canvas.
+   - **Authentic Route Surface Donut Chart**: Dynamic G0 HiRISE (1 m), G1 CTX (6 m), and G2 HRSC (12 m) coverage percentages with epistemic `[DERIVED]` badges.
+   - **Mission Handshake**: "Export Route (GeoJSON)" downloads standard LineString with Mars 2000 CRS, and "Send to Mission Mode" transfers the custom planned route directly to `/mission`.
 5. **Screen 05: Science Explorer (`/science`)** — 12 verified Curiosity mission targets rendered as 3D pins on the Gale Crater model with category colors and selection pulsing rings, MSL traverse ground truth, multi-parameter filtering, searchable target directory table, high-resolution observation modal, and "Add to Mission Planner" integration.
 6. **Screen 06: Curiosity Rover Replay (`/rover-replay`)** — Authentic MSL Curiosity Rover 3D model (`curiosity-rover.glb`) traversing the authentic Gale Crater model along the verified MSL path. Features a synchronized scrub bar (`Sol 2,937 / 4,844`), speed controls (0.5×–4×), chronological mission timeline (Phases 1–6), live waypoint inspector with authentic NASA Mastcam photos and PDS links, and bottom analytics (Traverse Overview, Elevation Profile with dynamic rover dot, Slope Distribution Donut).
 7. **Screen 07: Astronaut Mission Mode (`/mission`)** — Real-time 3D Marswalk simulation where the authentic astronaut model (`astronaut.glb`) visibly walks across the Gale Crater terrain along the chosen route. Features 3 camera modes (Third Person, First Person, Follow Route), animated walking cadence, environmental telemetry with epistemic badges, current segment profile, next target preview, floating Distance HUD & Radar mini-map, and Field Observation Capture modal.

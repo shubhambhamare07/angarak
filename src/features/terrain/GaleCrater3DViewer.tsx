@@ -27,6 +27,9 @@ export interface InspectedPointData {
   roughness: number;
   evidenceGrade: string;
   sourceProduct: string;
+  x?: number;
+  y?: number;
+  z?: number;
 }
 
 interface GaleCrater3DViewerProps {
@@ -43,6 +46,8 @@ interface GaleCrater3DViewerProps {
   onSelectRouteId?: (id: 'route-a' | 'route-b' | 'route-c') => void;
   startPoint?: { name: string; x: number; y: number; z: number } | null;
   destPoint?: { name: string; x: number; y: number; z: number } | null;
+  hoveredPoint?: { x: number; y: number; z: number } | null;
+  pickMode?: 'start' | 'dest' | null;
   // Interactive click inspection
   onInspectPoint?: (data: InspectedPointData) => void;
   // Screen mode
@@ -78,6 +83,8 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   onSelectRouteId,
   startPoint = null,
   destPoint = null,
+  hoveredPoint = null,
+  pickMode = null,
   onInspectPoint,
   mode = 'terrain',
   hoveredWaypoint = null,
@@ -142,6 +149,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   // Camera navigation & orbit state
   const isDraggingRef = useRef(false);
   const prevMousePosRef = useRef({ x: 0, y: 0 });
+  const dragStartPosRef = useRef({ x: 0, y: 0 });
   const cameraRotationRef = useRef({ 
     azimuth: mode === 'mission' ? THREE.MathUtils.degToRad(32) : mode === 'replay' ? THREE.MathUtils.degToRad(36) : THREE.MathUtils.degToRad(35), 
     elevation: mode === 'mission' ? THREE.MathUtils.degToRad(26) : mode === 'replay' ? THREE.MathUtils.degToRad(34) : THREE.MathUtils.degToRad(42) 
@@ -271,6 +279,8 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         });
 
         terrainGroup.add(loadedModel);
+        (window as any).__terrainMeshes = terrainMeshesRef.current;
+        (window as any).__originalMaterials = originalMaterialsRef.current;
         setSceneReady(true);
       },
       undefined,
@@ -725,7 +735,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
     }
   }, [activeLayers, layerOpacity, mode, sceneReady]);
 
-  // Update Mission Planner / Mission Mode 3D glowing routes
+  // Update Mission Planner / Mission Mode 3D glowing routes & markers
   useEffect(() => {
     if (!routesGroupRef.current) return;
     const group = routesGroupRef.current;
@@ -733,49 +743,156 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
     while (group.children.length > 0) {
       const child = group.children[0];
       group.remove(child);
-      if ((child as THREE.Line).geometry) (child as THREE.Line).geometry.dispose();
+      if ((child as any).geometry) (child as any).geometry.dispose();
     }
 
     const routesToRender = mode === 'mission' && missionRoute ? [missionRoute] : plannedRoutes;
-    if (routesToRender.length === 0) return;
 
     routesToRender.forEach((route) => {
+      if (!route.points || route.points.length < 2) return;
       const isSelected = mode === 'mission' || route.id === selectedRouteId;
-      const points = route.points.map((p) => new THREE.Vector3(p.x, p.y + (isSelected ? 0.08 : 0.05), p.z));
+      const points = route.points.map((p) => new THREE.Vector3(p.x, p.y + (isSelected ? 0.06 : 0.035), p.z));
       const curve = new THREE.CatmullRomCurve3(points);
-      const tubeGeo = new THREE.TubeGeometry(curve, 80, isSelected ? 0.042 : 0.026, 8, false);
+      const tubeGeo = new THREE.TubeGeometry(curve, 100, isSelected ? 0.038 : 0.022, 8, false);
 
       const coreMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(route.color || '#E44E20'),
         emissive: new THREE.Color(route.color || '#E44E20'),
-        emissiveIntensity: isSelected ? 2.5 : 1.2,
+        emissiveIntensity: isSelected ? 2.8 : 1.1,
         roughness: 0.1,
         transparent: true,
-        opacity: isSelected ? 1.0 : 0.85,
+        opacity: isSelected ? 1.0 : 0.5,
       });
       const tubeMesh = new THREE.Mesh(tubeGeo, coreMat);
-      tubeMesh.renderOrder = isSelected ? 10 : 5;
+      tubeMesh.renderOrder = isSelected ? 12 : 5;
       group.add(tubeMesh);
 
       if (isSelected) {
-        const glowGeo = new THREE.TubeGeometry(curve, 80, 0.08, 8, false);
+        const glowGeo = new THREE.TubeGeometry(curve, 100, 0.075, 8, false);
         const glowMat = new THREE.MeshBasicMaterial({
           color: new THREE.Color(route.color || '#E44E20'),
           transparent: true,
-          opacity: 0.45,
+          opacity: 0.4,
           side: THREE.BackSide,
         });
         const glowMesh = new THREE.Mesh(glowGeo, glowMat);
-        glowMesh.renderOrder = 9;
+        glowMesh.renderOrder = 10;
         group.add(glowMesh);
       }
     });
-  }, [plannedRoutes, selectedRouteId, missionRoute, mode, sceneReady]);
+
+    // 3D Start Marker (Emerald green)
+    if (startPoint) {
+      const startMarkerGroup = new THREE.Group();
+      startMarkerGroup.position.set(startPoint.x, startPoint.y, startPoint.z);
+
+      const sphereGeo = new THREE.SphereGeometry(0.045, 16, 16);
+      const sphereMat = new THREE.MeshStandardMaterial({
+        color: 0x10B981,
+        emissive: 0x10B981,
+        emissiveIntensity: 3.0,
+        roughness: 0.1,
+      });
+      const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+      sphere.position.y = 0.08;
+      startMarkerGroup.add(sphere);
+
+      const ringGeo = new THREE.RingGeometry(0.05, 0.085, 32);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x10B981,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.02;
+      startMarkerGroup.add(ring);
+
+      const stemGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.08, 8);
+      const stemMat = new THREE.MeshBasicMaterial({ color: 0x10B981 });
+      const stem = new THREE.Mesh(stemGeo, stemMat);
+      stem.position.y = 0.04;
+      startMarkerGroup.add(stem);
+
+      startMarkerGroup.renderOrder = 16;
+      group.add(startMarkerGroup);
+    }
+
+    // 3D Destination Marker (Terracotta)
+    if (destPoint) {
+      const destMarkerGroup = new THREE.Group();
+      destMarkerGroup.position.set(destPoint.x, destPoint.y, destPoint.z);
+
+      const sphereGeo = new THREE.SphereGeometry(0.045, 16, 16);
+      const sphereMat = new THREE.MeshStandardMaterial({
+        color: 0xE44E20,
+        emissive: 0xE44E20,
+        emissiveIntensity: 3.0,
+        roughness: 0.1,
+      });
+      const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+      sphere.position.y = 0.08;
+      destMarkerGroup.add(sphere);
+
+      const ringGeo = new THREE.RingGeometry(0.05, 0.085, 32);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xE44E20,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.02;
+      destMarkerGroup.add(ring);
+
+      const stemGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.08, 8);
+      const stemMat = new THREE.MeshBasicMaterial({ color: 0xE44E20 });
+      const stem = new THREE.Mesh(stemGeo, stemMat);
+      stem.position.y = 0.04;
+      destMarkerGroup.add(stem);
+
+      destMarkerGroup.renderOrder = 16;
+      group.add(destMarkerGroup);
+    }
+
+    // 3D Hovered Point Marker (Synchronized from Elevation Profile or inspection)
+    if (hoveredPoint) {
+      const hoverGroup = new THREE.Group();
+      hoverGroup.position.set(hoveredPoint.x, hoveredPoint.y, hoveredPoint.z);
+
+      const beaconGeo = new THREE.SphereGeometry(0.038, 16, 16);
+      const beaconMat = new THREE.MeshStandardMaterial({
+        color: 0xF59E0B,
+        emissive: 0xF59E0B,
+        emissiveIntensity: 3.5,
+        roughness: 0.1,
+      });
+      const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+      beacon.position.y = 0.07;
+      hoverGroup.add(beacon);
+
+      const beamGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.22, 8);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0xF59E0B,
+        transparent: true,
+        opacity: 0.75,
+      });
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.y = 0.14;
+      hoverGroup.add(beam);
+
+      hoverGroup.renderOrder = 20;
+      group.add(hoverGroup);
+    }
+  }, [plannedRoutes, selectedRouteId, startPoint, destPoint, hoveredPoint, missionRoute, mode, sceneReady]);
 
   // Mouse drag for 3D Camera Orbit & Click-to-Inspect
   const handleMouseDown = (e: React.MouseEvent) => {
     isDraggingRef.current = true;
     prevMousePosRef.current = { x: e.clientX, y: e.clientY };
+    dragStartPosRef.current = { x: e.clientX, y: e.clientY };
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -794,6 +911,13 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
 
   const handleMouseUp = (e: React.MouseEvent) => {
     isDraggingRef.current = false;
+
+    // Ignore clicks if the user was orbiting the camera
+    const dragDistance = Math.hypot(
+      e.clientX - dragStartPosRef.current.x,
+      e.clientY - dragStartPosRef.current.y
+    );
+    if (dragDistance > 6) return;
 
     if (containerRef.current && cameraRef.current && terrainMeshesRef.current.length > 0) {
       const rect = containerRef.current.getBoundingClientRect();
@@ -859,6 +983,9 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
           roughness,
           evidenceGrade,
           sourceProduct,
+          x: p.x,
+          y: p.y,
+          z: p.z,
         });
       }
     }
@@ -899,7 +1026,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   return (
     <div 
       ref={containerRef}
-      className={`relative w-full h-full overflow-hidden select-none cursor-grab active:cursor-grabbing bg-[#FAFAFA] ${className}`}
+      className={`relative w-full h-full overflow-hidden select-none ${pickMode ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'} bg-[#FAFAFA] ${className}`}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}

@@ -17,25 +17,43 @@ flowchart LR
     Inspect --> Unverified["NOT CHECKED / PENDING VERIFICATION"]
 ```
 
+## 2. Current Workspace & Source Audit (2026-11-14)
+
+This audit supersedes the older verification labels and unverified metadata in the candidate register below. A reachable archive or catalog page does not mean an individual product file was downloaded, header-inspected, processed, or integrated.
+
+| Record discovered | Source check | Evidence from the checked source | Product/local state |
+| :--- | :--- | :--- | :--- |
+| Mars MSL Gale Merged DEM 1m | USGS product catalog returned HTTP 200 | Product title, authors, publisher, abstract, contributing HiRISE/CTX/HRSC/MOLA sources, and 1 m grid posting | Product file not downloaded or header-inspected; size, license, local processing, and integration not confirmed |
+| MGS MOLA Topography Derived bundle | PDS Geosciences page and current PDS4 bundle returned HTTP 200 | Bundle listing, bundle label, documentation, index and MEGDR directories; PDS page lists 4–128 pixels/degree postings | No specific bundle member downloaded or inspected |
+| MRO HiRISE PDS archive | Archive directory returned HTTP 200 | EDR, RDR, DTM, label, index and catalog directories | No individual observation selected or verified |
+| MSL Imaging PDS archive | Archive directory returned HTTP 200 after redirect | MSL archive listing | No individual Curiosity image or instrument product selected |
+| Mars 2020 Imaging PDS archive | Archive directory returned HTTP 200 after redirect | EDL camera, CacheCam and HazCam archive directories | No individual Perseverance product selected |
+
+The local `data/raw/`, `data/interim/`, `data/processed/`, and `data/manifests/` directories contain no science products or provenance manifests. A repository inventory found no local GeoTIFF, IMG, JP2, PDS, CSV, GeoJSON, shapefile, NetCDF, or equivalent source product. The `/data` runtime catalogue is intentionally limited to the five records above. Its source checks were HTTP header/page checks performed on 2026-11-14; no binary product verification is claimed.
+
+All remaining entries below are legacy research candidates. Their product IDs, acquisition dates, file sizes, resolutions, licences, coverage, formats, and prior `VERIFIED` labels must not be treated as verified unless explicitly supported by the audit above or a later product-level inspection.
+
 ---
 
-## 2. Primary Planetary Datasets
+## 3. Legacy Planetary Dataset Candidates
 
 ### DS-01: Mars MSL Gale Merged DEM 1m (v3)
 - **Official Source**: USGS Astrogeology Science Center / JPL-Caltech
-- **Exact URL**: `https://planetarymaps.usgs.gov/mosaic/Mars/MSL/MSL_Gale_DEM_Mosaic_1m_v3.tif`
+- **Checked record**: `https://astrogeology.usgs.gov/search/map/mars_msl_gale_merged_dem_1m`
+- **Candidate binary URL**: `NOT CHECKED — do not use as a verified download`
 - **Metadata URL**: `https://astrogeology.usgs.gov/search/map/mars_msl_gale_merged_dem_1m`
-- **Product ID**: `MSL_Gale_DEM_Mosaic_1m_v3`
+- **Product ID**: `PENDING PRODUCT-LEVEL VERIFICATION`
 - **Provider**: USGS / JPL / NASA / University of Arizona
-- **Format**: Cloud-Optimized GeoTIFF (32-bit Float, LZW compression)
-- **Coverage**: Gale Crater central mound ($4.5^\circ\text{S}$ to $5.5^\circ\text{S}$, $137.2^\circ\text{E}$ to $137.9^\circ\text{E}$)
-- **Resolution**: $1.0\text{ m/pixel}$ grid spacing (Merged HiRISE/CTX/HRSC/MOLA)
-- **CRS / Datum**: Mars IAU 2000 Planetocentric Equirectangular / MOLA Areoid
-- **Size**: $\sim 3.6\text{ GB}$ (Uncompressed $>10\text{ GB}$)
-- **Licence & Credit**: Public Domain (USGS / NASA / JPL)
-- **Verification Status**: `VERIFIED (Candidate checked via USGS Astropedia catalog entry)`
-- **Intended Feature**: Core 3D terrain mesh generation, slope gradient calculation, and $A^*$ elevation grid.
-- **Limitations**: In areas lacking HiRISE coverage, 1-meter cells represent resampled CTX or HRSC. Requires Terrain Evidence Mask to delineate.
+- **Format**: `NOT CHECKED (product file and header unavailable locally)`
+- **Coverage**: Gale Crater product; detailed extent `NOT CHECKED`
+- **Resolution**: 1 m grid posting as stated by the checked catalog record; contributing source resolutions vary and the raster was not inspected
+- **CRS / Datum**: `NOT CHECKED from a product label`
+- **Size**: `NOT CHECKED`
+- **Licence**: `NOT CHECKED in the product record`
+- **Attribution**: The checked record identifies Timothy Parker and Fred J. Calef III, JPL-Caltech, NASA, USGS Astrogeology Science Center, and University of Arizona.
+- **Verification Status**: `CATALOG METADATA CHECKED (2026-11-14); raster not downloaded or inspected`
+- **Intended Feature**: Candidate terrain input; not downloaded or integrated.
+- **Limitations**: A 1 m grid posting is not a claim that every cell has 1 m native spatial resolution. Instrument footprints and cell-level provenance are not locally inspected.
 
 ---
 
@@ -49,8 +67,8 @@ flowchart LR
 - **Resolution**: $0.25\text{ m/pixel}$
 - **CRS / Datum**: Mars IAU 2000 Planetocentric Equirectangular
 - **Size**: $>5\text{ GB}$
-- **Licence & Credit**: Public Domain (NASA / USGS / JPL)
-- **Verification Status**: `VERIFIED (Catalog metadata confirmed)`
+- **Licence & Credit**: `PENDING PRODUCT-LEVEL VERIFICATION`
+- **Verification Status**: `PENDING VERIFICATION (Product catalog record not checked in current audit)`
 - **Intended Feature**: Primary high-resolution visual imagery draping over 3D terrain.
 - **Limitations**: Optical visual only; variable illumination and shadows.
 
@@ -59,7 +77,7 @@ flowchart LR
 ### DS-03: Curiosity Rover Historical Traverse & Waypoints
 - **Official Source**: NASA Planetary Data System (PDS) Geosciences Node / Analyst's Notebook
 - **Exact URL**: `https://an.rsl.wustl.edu/msl/mslview/embed/map.aspx`
-- **Product ID**: `MSL_Traverse_Shapefile_Sols_0_Latest`
+- **Product ID**: `PENDING PRODUCT-LEVEL VERIFICATION`
 - **Provider**: Washington University in St. Louis (WUSTL) / NASA PDS
 - **Format**: ESRI Shapefile / GeoJSON / CSV
 - **Coverage**: Bradbury Landing to current rover position on Mount Sharp
@@ -67,7 +85,7 @@ flowchart LR
 - **CRS / Datum**: Mars IAU 2000 / Site-Drive local rover coordinate frame
 - **Size**: $<50\text{ MB}$
 - **Licence & Credit**: Open NASA PDS Data
-- **Verification Status**: `VERIFIED (Analyst's Notebook shapefile export confirmed)`
+- **Verification Status**: `PENDING VERIFICATION (No waypoint export or product record inspected in current audit)`
 - **Intended Feature**: Curiosity Ground-Truth Replay, Sol timeline scrubber, benchmark verification.
 - **Limitations**: Rover path reflects robotic wheel slip avoidance and tactical science stops, not human walking criteria.
 
@@ -76,7 +94,7 @@ flowchart LR
 ### DS-04: MRO HiRISE Digital Terrain Models & Footprints
 - **Official Source**: University of Arizona HiRISE Operations Center / NASA PDS Cartography Node
 - **Exact URL**: `https://www.uahirise.org/dtm/` (Gale Crater collection)
-- **Product ID**: HiRISE Stereo DTMs (e.g. `DTEEC_009149_1750_009861_1750_U01`)
+- **Product ID**: `PENDING PRODUCT-LEVEL VERIFICATION`
 - **Provider**: University of Arizona / NASA JPL
 - **Format**: IMG / GeoTIFF with PDS3 labels
 - **Coverage**: Targeted swaths ($5\text{–}6\text{ km}$ wide) along the rover traverse
@@ -84,7 +102,7 @@ flowchart LR
 - **CRS / Datum**: Mars IAU 2000 Planetocentric
 - **Size**: $500\text{ MB}$ to $1.5\text{ GB}$ per stereo DTM
 - **Licence & Credit**: Public Domain (NASA / UA)
-- **Verification Status**: `VERIFIED (Product catalog confirmed)`
+- **Verification Status**: `PENDING VERIFICATION (Archive listing checked; no individual DTM product selected)`
 - **Intended Feature**: Grade 0 Evidence Mask footprint polygon definition.
 - **Limitations**: Narrow footprint swaths; does not cover the entire Gale Crater.
 
@@ -93,7 +111,7 @@ flowchart LR
 ### DS-05: MRO CTX Global Mosaic & Digital Elevation Models
 - **Official Source**: Caltech Bruce Murray Laboratory for Planetary Visualization
 - **Exact URL**: `https://murray-lab.caltech.edu/CTX/`
-- **Product ID**: CTX Gale Mosaic Beta
+- **Product ID**: `PENDING PRODUCT-LEVEL VERIFICATION`
 - **Provider**: Caltech / NASA JPL / MSSS
 - **Format**: GeoTIFF / TMS tile pyramids
 - **Coverage**: Global / Regional Gale Crater
@@ -101,7 +119,7 @@ flowchart LR
 - **CRS / Datum**: Mars IAU 2000
 - **Size**: Multi-gigabyte mosaic
 - **Licence & Credit**: Caltech / NASA / MSSS
-- **Verification Status**: `VERIFIED (Murray Lab portal confirmed)`
+- **Verification Status**: `PENDING VERIFICATION (Candidate source not checked in current audit)`
 - **Intended Feature**: Grade 1 Evidence Mask baseline and regional visual layer.
 - **Limitations**: Coarser resolution than HiRISE; sub-meter boulders unresolvable.
 
@@ -126,16 +144,18 @@ flowchart LR
 
 ### DS-07: MGS MOLA Global Topographic Megadr
 - **Official Source**: NASA PDS Geosciences Node
-- **Exact URL**: `https://pds-geosciences.wustl.edu/missions/mgs/megdr.html`
-- **Product ID**: `MEGDR_128_PIX_PER_DEG`
+- **Checked documentation**: `https://pds-geosciences.wustl.edu/missions/mgs/megdr.html`
+- **Current PDS4 bundle**: `https://pds-geosciences.wustl.edu/mgs/urn-nasa-pds-mgs_mola_topography_derived/`
+- **Product ID**: `PENDING PRODUCT-MEMBER SELECTION`
 - **Provider**: NASA GSFC / PDS
-- **Format**: Binary raster with PDS3 label / IMG
-- **Coverage**: Global Mars
-- **Resolution**: $463\text{ m/pixel}$ ($128\text{ pixels/degree}$)
-- **CRS / Datum**: Mars IAU 2000 / MOLA Datum
-- **Size**: $\sim 1.8\text{ GB}$ global
-- **Licence & Credit**: NASA / PDS
-- **Verification Status**: `VERIFIED (PDS Megadr catalog confirmed)`
+- **Format**: PDS4 bundle; member format and label not locally inspected
+- **Coverage**: Global Mars MEGDR collection
+- **Resolution**: The checked PDS page lists MEGDR postings of 4, 16, 32, 64 and 128 pixels/degree; no member selected
+- **CRS / Datum**: `NOT CHECKED from a selected product label`
+- **Size**: `NOT CHECKED`
+- **Licence**: `NOT CHECKED from a selected product label`
+- **Attribution**: NASA PDS Geosciences Node / MGS MOLA.
+- **Verification Status**: `PDS4 BUNDLE METADATA CHECKED (2026-11-14); no MEGDR member downloaded or inspected`
 - **Intended Feature**: Grade 3 Evidence Mask baseline and global planetary context.
 - **Limitations**: Too coarse for tactical surface navigation.
 
@@ -206,4 +226,3 @@ flowchart LR
 - **Verification Status**: `NOT CHECKED (Optional Candidate)`
 - **Intended Feature**: Contextual surface radiation exposure estimates `[MEASURED]`.
 - **Limitations**: Point measurements along rover track, not an area raster.
-
