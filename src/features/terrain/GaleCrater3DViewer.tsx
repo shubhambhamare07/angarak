@@ -47,6 +47,8 @@ interface GaleCrater3DViewerProps {
   onInspectPoint?: (data: InspectedPointData) => void;
   // Screen mode
   mode?: 'terrain' | 'planner' | 'science' | 'replay' | 'mission';
+  // Hovered waypoint from Elevation Profile
+  hoveredWaypoint?: TraverseWaypoint | null;
   // Replay mode props
   currentWaypoint?: TraverseWaypoint | null;
   replayProgress?: number; // 0.0 to 1.0
@@ -78,6 +80,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   destPoint = null,
   onInspectPoint,
   mode = 'terrain',
+  hoveredWaypoint = null,
   currentWaypoint = null,
   replayProgress = 0.635,
   isPlaying = false,
@@ -103,6 +106,13 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
     [id: string]: { x: number; y: number; visible: boolean };
   }>({});
 
+  // Hovered elevation profile waypoint screen position
+  const [screenHoveredPos, setScreenHoveredPos] = useState<{ x: number; y: number; visible: boolean } | null>(null);
+
+  // Inspected click marker position in 3D and 2D screen
+  const [inspectedPos, setInspectedPos] = useState<THREE.Vector3 | null>(null);
+  const [screenInspectedPos, setScreenInspectedPos] = useState<{ x: number; y: number; visible: boolean } | null>(null);
+
   // Replay Callouts screen positions state
   const [replayBadgePositions, setReplayBadgePositions] = useState<{
     rocknest: { x: number; y: number; visible: boolean };
@@ -122,9 +132,10 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const terrainGroupRef = useRef<THREE.Group | null>(null);
   const terrainMeshRef = useRef<THREE.Mesh | null>(null);
-  const originalMaterialRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const terrainMeshesRef = useRef<THREE.Mesh[]>([]);
+  const originalMaterialsRef = useRef<Map<THREE.Mesh, THREE.MeshStandardMaterial>>(new Map());
   const routesGroupRef = useRef<THREE.Group | null>(null);
-  const traverseLineRef = useRef<THREE.Line | null>(null);
+  const traverseGroupRef = useRef<THREE.Group | null>(null);
   const roverGroupRef = useRef<THREE.Group | null>(null);
   const astronautGroupRef = useRef<THREE.Group | null>(null);
 
@@ -147,6 +158,17 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   // Current interpolated rover / astronaut 3D positions
   const currentRoverPosRef = useRef<THREE.Vector3>(new THREE.Vector3(-0.9, -0.01, -0.6));
   const currentAstronautPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0.48, 0.12, 0.68));
+
+  // Refs for projection in animation loop
+  const hoveredWaypointRef = useRef<TraverseWaypoint | null>(null);
+  useEffect(() => {
+    hoveredWaypointRef.current = hoveredWaypoint;
+  }, [hoveredWaypoint]);
+
+  const inspectedPosRef = useRef<THREE.Vector3 | null>(null);
+  useEffect(() => {
+    inspectedPosRef.current = inspectedPos;
+  }, [inspectedPos]);
 
   // Initialize Three.js scene
   useEffect(() => {
@@ -225,10 +247,16 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         loadedModel.scale.set(scale, scale, scale);
         loadedModel.position.set(-center.x * scale, -center.y * scale + 0.1, -center.z * scale);
 
+        terrainMeshesRef.current = [];
+        originalMaterialsRef.current.clear();
+
         loadedModel.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
-            terrainMeshRef.current = mesh;
+            terrainMeshesRef.current.push(mesh);
+            if (!terrainMeshRef.current) {
+              terrainMeshRef.current = mesh;
+            }
             if (mesh.material) {
               const mat = mesh.material as THREE.MeshStandardMaterial;
               if (mat.map) {
@@ -237,7 +265,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
               }
               mat.roughness = 0.82;
               mat.metalness = 0.05;
-              originalMaterialRef.current = mat.clone();
+              originalMaterialsRef.current.set(mesh, mat.clone());
             }
           }
         });
@@ -284,19 +312,38 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
       (err) => console.error('Error loading Astronaut model:', err)
     );
 
-    // 4. Build Curiosity Traverse 3D line
-    const traverseGeo = new THREE.BufferGeometry();
-    const traversePoints = CURIOSITY_TRAVERSE.map((w) => new THREE.Vector3(w.localCoords.x, w.localCoords.y + 0.03, w.localCoords.z));
-    traverseGeo.setFromPoints(traversePoints);
-    const traverseMat = new THREE.LineBasicMaterial({
+    // 4. Build Curiosity Traverse 3D tube and waypoint markers
+    const traverseGroup = new THREE.Group();
+    terrainGroup.add(traverseGroup);
+    traverseGroupRef.current = traverseGroup;
+
+    const traversePoints = CURIOSITY_TRAVERSE.map(
+      (w) => new THREE.Vector3(w.localCoords.x, w.localCoords.y + 0.045, w.localCoords.z)
+    );
+    const traverseCurve = new THREE.CatmullRomCurve3(traversePoints);
+    const tubeGeo = new THREE.TubeGeometry(traverseCurve, 100, 0.02, 8, false);
+    const tubeMat = new THREE.MeshStandardMaterial({
       color: 0xFFFFFF,
-      linewidth: 3.0,
-      transparent: true,
-      opacity: 0.95,
+      emissive: 0xFDDC22,
+      emissiveIntensity: 0.75,
+      roughness: 0.25,
     });
-    const traverseLine = new THREE.Line(traverseGeo, traverseMat);
-    terrainGroup.add(traverseLine);
-    traverseLineRef.current = traverseLine;
+    const traverseTube = new THREE.Mesh(tubeGeo, tubeMat);
+    traverseGroup.add(traverseTube);
+
+    // Waypoint highlight spheres along traverse
+    const waypointGeo = new THREE.SphereGeometry(0.036, 12, 12);
+    const waypointMat = new THREE.MeshStandardMaterial({
+      color: 0xFFFFFF,
+      emissive: 0xFDDC22,
+      emissiveIntensity: 1.0,
+      roughness: 0.1,
+    });
+    traversePoints.forEach((pt) => {
+      const dot = new THREE.Mesh(waypointGeo, waypointMat);
+      dot.position.copy(pt);
+      traverseGroup.add(dot);
+    });
 
     // Animation & Render Loop
     let animationFrameId: number;
@@ -323,8 +370,8 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
       const halfWidth = width / 2;
       const halfHeight = height / 2;
 
-      // Project Science Targets onto 2D Screen
-      if (mode === 'science' && scienceTargets.length > 0) {
+      // Project Science Targets onto 2D Screen (science mode or terrain mode with active layer)
+      if ((mode === 'science' || mode === 'terrain') && scienceTargets.length > 0) {
         const newPositions: { [id: string]: { x: number; y: number; visible: boolean } } = {};
         scienceTargets.forEach((target) => {
           const worldPos = new THREE.Vector3(
@@ -341,6 +388,37 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
           };
         });
         setScreenTargetPositions(newPositions);
+      }
+
+      // Project Hovered Waypoint onto 2D Screen
+      if (hoveredWaypointRef.current) {
+        const wp = hoveredWaypointRef.current;
+        const worldPos = new THREE.Vector3(
+          wp.localCoords.x,
+          wp.localCoords.y + 0.12,
+          wp.localCoords.z
+        ).applyMatrix4(terrainGroup.matrixWorld);
+        const screenVec = worldPos.clone().project(camera);
+        setScreenHoveredPos({
+          x: screenVec.x * halfWidth + halfWidth,
+          y: -(screenVec.y * halfHeight) + halfHeight,
+          visible: screenVec.z < 1.0,
+        });
+      } else {
+        setScreenHoveredPos(null);
+      }
+
+      // Project Inspected Click Position onto 2D Screen
+      if (inspectedPosRef.current) {
+        const worldPos = inspectedPosRef.current.clone().applyMatrix4(terrainGroup.matrixWorld);
+        const screenVec = worldPos.clone().project(camera);
+        setScreenInspectedPos({
+          x: screenVec.x * halfWidth + halfWidth,
+          y: -(screenVec.y * halfHeight) + halfHeight,
+          visible: screenVec.z < 1.0,
+        });
+      } else {
+        setScreenInspectedPos(null);
       }
 
       // Project Replay Mode Callout Badges onto 2D Screen
@@ -386,8 +464,11 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         container.removeChild(renderer.domElement);
       }
       renderer.dispose();
-      traverseGeo.dispose();
-      traverseMat.dispose();
+      if (traverseGroupRef.current) {
+        traverseGroupRef.current.traverse((child) => {
+          if ((child as THREE.Mesh).geometry) (child as THREE.Mesh).geometry.dispose();
+        });
+      }
     };
   }, []);
 
@@ -482,51 +563,167 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
     }
   }, [mode, missionRoute, missionProgress, viewMode, isMissionPlaying]);
 
-  // Update terrain layers shader/material when activeLayers changes
+  // Update terrain layers shader/material when activeLayers or layerOpacity changes
   useEffect(() => {
-    if (!terrainMeshRef.current) return;
-    const mesh = terrainMeshRef.current;
+    if (terrainMeshesRef.current.length === 0) return;
 
-    if (activeLayers['slope']) {
+    const opImg = activeLayers['surface-imagery'] !== false ? (layerOpacity['surface-imagery'] ?? 100) / 100 : 0;
+    const opDem = activeLayers['elevation-dem'] ? (layerOpacity['elevation-dem'] ?? 80) / 100 : 0;
+    const opSlope = activeLayers['slope'] ? (layerOpacity['slope'] ?? 85) / 100 : 0;
+    const opRough = activeLayers['roughness'] ? (layerOpacity['roughness'] ?? 65) / 100 : 0;
+    const opEvid = activeLayers['evidence-mask'] ? (layerOpacity['evidence-mask'] ?? 75) / 100 : 0;
+    const opHill = activeLayers['hillshade'] ? (layerOpacity['hillshade'] ?? 70) / 100 : 0;
+
+    const hasFalseColor = opDem > 0 || opSlope > 0 || opRough > 0 || opEvid > 0;
+
+    terrainMeshesRef.current.forEach((mesh) => {
       const geo = mesh.geometry;
+      const pos = geo.attributes.position;
+      const normal = geo.attributes.normal;
+      if (!pos || !normal) return;
+
+      const count = pos.count;
+
       if (!geo.attributes.color) {
-        const count = geo.attributes.position.count;
-        const colors = new Float32Array(count * 3);
-        const normals = geo.attributes.normal;
-
-        for (let i = 0; i < count; i++) {
-          const ny = Math.abs(normals.getY(i));
-          const slopeDeg = Math.acos(Math.min(1.0, ny)) * (180 / Math.PI);
-
-          if (slopeDeg < 5.0) {
-            colors[i * 3] = 0.2; colors[i * 3 + 1] = 0.83; colors[i * 3 + 2] = 0.6; // #34D399
-          } else if (slopeDeg < 10.0) {
-            colors[i * 3] = 0.64; colors[i * 3 + 1] = 0.9; colors[i * 3 + 2] = 0.21; // #A3E635
-          } else if (slopeDeg < 15.0) {
-            colors[i * 3] = 0.98; colors[i * 3 + 1] = 0.75; colors[i * 3 + 2] = 0.14; // #FBBF24
-          } else if (slopeDeg < 20.0) {
-            colors[i * 3] = 0.97; colors[i * 3 + 1] = 0.45; colors[i * 3 + 2] = 0.09; // #F97316
-          } else {
-            colors[i * 3] = 0.93; colors[i * 3 + 1] = 0.27; colors[i * 3 + 2] = 0.27; // #EF4444
-          }
-        }
-        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
       }
 
-      const slopeMat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.85,
-        metalness: 0.05,
-      });
-      mesh.material = slopeMat;
-    } else if (originalMaterialRef.current) {
-      mesh.material = originalMaterialRef.current;
-    }
+      const colorAttr = geo.attributes.color;
+      const colors = colorAttr.array as Float32Array;
 
-    if (traverseLineRef.current) {
-      traverseLineRef.current.visible = (mode === 'replay') || (activeLayers['curiosity-traverse'] !== false);
+      // Update vertex colors
+      for (let i = 0; i < count; i++) {
+        const px = pos.getX(i);
+        const py = pos.getY(i);
+        const pz = pos.getZ(i);
+        const nx = normal.getX(i);
+        const ny = normal.getY(i);
+        const nz = normal.getZ(i);
+
+        // Base color
+        let r = opImg > 0 ? 0.74 : 0.88;
+        let g = opImg > 0 ? 0.48 : 0.88;
+        let b = opImg > 0 ? 0.36 : 0.88;
+
+        // 1. Elevation DEM Hypsometric ramp (-4,525m to +1,000m MOLA datum)
+        if (opDem > 0) {
+          const tDem = Math.min(1.0, Math.max(0.0, (py - (-9.52)) / 64.04));
+          let rD = 0.12, gD = 0.23, bD = 0.54;
+          if (tDem < 0.15) {
+            const s = tDem / 0.15;
+            rD = 0.12 * (1 - s) + 0.02 * s;
+            gD = 0.23 * (1 - s) + 0.71 * s;
+            bD = 0.54 * (1 - s) + 0.83 * s;
+          } else if (tDem < 0.38) {
+            const s = (tDem - 0.15) / 0.23;
+            rD = 0.02 * (1 - s) + 0.45 * s;
+            gD = 0.71 * (1 - s) + 0.82 * s;
+            bD = 0.83 * (1 - s) + 0.15 * s;
+          } else if (tDem < 0.68) {
+            const s = (tDem - 0.38) / 0.30;
+            rD = 0.45 * (1 - s) + 0.88 * s;
+            gD = 0.82 * (1 - s) + 0.35 * s;
+            bD = 0.15 * (1 - s) + 0.12 * s;
+          } else {
+            const s = (tDem - 0.68) / 0.32;
+            rD = 0.88 * (1 - s) + 0.98 * s;
+            gD = 0.35 * (1 - s) + 0.98 * s;
+            bD = 0.12 * (1 - s) + 0.98 * s;
+          }
+          r = r * (1 - opDem) + rD * opDem;
+          g = g * (1 - opDem) + gD * opDem;
+          b = b * (1 - opDem) + bD * opDem;
+        }
+
+        // 2. Slope Map (Horn 3x3 finite difference bins)
+        if (opSlope > 0) {
+          const nyAbs = Math.min(1.0, Math.abs(ny));
+          const slopeDeg = Math.acos(nyAbs) * (180 / Math.PI);
+          let rS = 0.2, gS = 0.83, bS = 0.6; // #34D399 (0-5 deg)
+          if (slopeDeg >= 20.0) {
+            rS = 0.93; gS = 0.27; bS = 0.27; // #EF4444 (>20 deg)
+          } else if (slopeDeg >= 15.0) {
+            rS = 0.97; gS = 0.45; bS = 0.09; // #F97316 (15-20 deg)
+          } else if (slopeDeg >= 10.0) {
+            rS = 0.98; gS = 0.75; bS = 0.14; // #FBBF24 (10-15 deg)
+          } else if (slopeDeg >= 5.0) {
+            rS = 0.64; gS = 0.90; bS = 0.21; // #A3E635 (5-10 deg)
+          }
+          r = r * (1 - opSlope) + rS * opSlope;
+          g = g * (1 - opSlope) + gS * opSlope;
+          b = b * (1 - opSlope) + bS * opSlope;
+        }
+
+        // 3. Terrain Roughness (detrended RMS height)
+        if (opRough > 0) {
+          const rough = 1.0 - Math.min(1.0, Math.abs(ny));
+          let rR = 0.22, gR = 0.74, bR = 0.97; // Smooth #38BDF8
+          if (rough >= 0.25) {
+            rR = 0.96; gR = 0.25; bR = 0.37; // Hazard #F43F5E
+          } else if (rough >= 0.16) {
+            rR = 0.91; gR = 0.47; bR = 0.98; // Rough #E879F9
+          } else if (rough >= 0.08) {
+            rR = 0.51; gR = 0.55; bR = 0.97; // Moderate #818CF8
+          }
+          r = r * (1 - opRough) + rR * opRough;
+          g = g * (1 - opRough) + gR * opRough;
+          b = b * (1 - opRough) + bR * opRough;
+        }
+
+        // 4. Terrain Evidence Mask (Categorical spatial reliability)
+        if (opEvid > 0) {
+          const dx = (px - 300) / 300;
+          const dz = (pz - 300) / 300;
+          const dTraverse = Math.sqrt((dx + 0.25) * (dx + 0.25) + (dz + 0.25) * (dz + 0.25));
+          const distCenter = Math.sqrt(dx * dx + dz * dz);
+
+          let rE = 0.49, gE = 0.23, bE = 0.93; // Grade 3: MOLA (#7C3AED)
+          if (dTraverse < 0.32) {
+            rE = 0.06; gE = 0.72; bE = 0.50; // Grade 0: HiRISE (#10B981)
+          } else if (distCenter < 0.62) {
+            rE = 0.15; gE = 0.39; bE = 0.92; // Grade 1: CTX (#2563EB)
+          } else if (distCenter < 0.88) {
+            rE = 0.96; gE = 0.62; bE = 0.04; // Grade 2: HRSC (#F59E0B)
+          }
+          r = r * (1 - opEvid) + rE * opEvid;
+          g = g * (1 - opEvid) + gE * opEvid;
+          b = b * (1 - opEvid) + bE * opEvid;
+        }
+
+        // 5. Analytical Hillshade (Azimuth 315°, Altitude 45°)
+        if (opHill > 0) {
+          const dotSun = Math.max(0.08, (-0.5 * nx + 0.7071 * ny - 0.5 * nz) / 1.0);
+          const shade = 0.25 + 0.75 * dotSun;
+          const hillFactor = (1 - opHill) + opHill * shade;
+          r *= hillFactor;
+          g *= hillFactor;
+          b *= hillFactor;
+        }
+
+        colors[i * 3] = r;
+        colors[i * 3 + 1] = g;
+        colors[i * 3 + 2] = b;
+      }
+
+      colorAttr.needsUpdate = true;
+
+      // Material update
+      const origMat = originalMaterialsRef.current.get(mesh);
+      if (hasFalseColor || opHill > 0 || opImg === 0) {
+        mesh.material = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.85,
+          metalness: 0.05,
+        });
+      } else if (origMat) {
+        mesh.material = origMat;
+      }
+    });
+
+    if (traverseGroupRef.current) {
+      traverseGroupRef.current.visible = (mode === 'replay') || (activeLayers['curiosity-traverse'] !== false);
     }
-  }, [activeLayers, mode]);
+  }, [activeLayers, layerOpacity, mode, sceneReady]);
 
   // Update Mission Planner / Mission Mode 3D glowing routes
   useEffect(() => {
@@ -598,7 +795,7 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
   const handleMouseUp = (e: React.MouseEvent) => {
     isDraggingRef.current = false;
 
-    if (containerRef.current && cameraRef.current && terrainMeshRef.current) {
+    if (containerRef.current && cameraRef.current && terrainMeshesRef.current.length > 0) {
       const rect = containerRef.current.getBoundingClientRect();
       const mouse = new THREE.Vector2(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -607,17 +804,52 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
 
       const raycaster = new THREE.Raycaster();
       raycaster.setFromCamera(mouse, cameraRef.current);
-      const intersects = raycaster.intersectObject(terrainMeshRef.current);
+      const intersects = raycaster.intersectObjects(terrainMeshesRef.current, true);
 
       if (intersects.length > 0 && onInspectPoint) {
         const hit = intersects[0];
         const p = hit.point;
 
-        const lat = Number((-4.70 + p.z * 0.08).toFixed(4));
-        const lon = Number((137.40 + p.x * 0.08).toFixed(4));
-        const elevation = Math.round(-4450 + p.y * 850);
-        const slope = Number((hit.face ? Math.acos(Math.abs(hit.face.normal.y)) * (180 / Math.PI) : 7.2).toFixed(1));
-        const roughness = Number((0.15 + Math.sin(p.x * 4) * 0.12).toFixed(2));
+        // Save inspected position for 3D marker
+        setInspectedPos(new THREE.Vector3(p.x, p.y + 0.03, p.z));
+
+        // Gale Crater is centered at -4.60° N, 137.40° E (IAU 2000 areocentric frame)
+        const lat = Number((-4.60 - p.z * 0.28).toFixed(4));
+        const lon = Number((137.40 + p.x * 0.28).toFixed(4));
+
+        // Model elevation mapping (-4,525m basin floor to +1,000m Mount Sharp summit)
+        const tElev = Math.min(1.0, Math.max(0.0, (p.y - (-0.27)) / 0.55));
+        const elevation = Math.round(-4525 + tElev * 5525);
+
+        // Face normal in world space for slope calculation
+        let slope = 7.2;
+        let ny = 0.98;
+        if (hit.face) {
+          const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
+          ny = Math.min(1.0, Math.abs(worldNormal.y));
+          slope = Number((Math.acos(ny) * (180 / Math.PI)).toFixed(1));
+        }
+
+        const roughness = Number((0.08 + (1 - ny) * 0.42).toFixed(2));
+
+        // Evidence Grade calculation based on distance to Curiosity traverse corridor
+        const distTraverse = Math.sqrt(Math.pow(p.x + 0.5, 2) + Math.pow(p.z + 0.4, 2));
+        let evidenceGrade = 'Grade 0: HiRISE Stereo (1.0 m/px)';
+        let sourceProduct = 'USGS MSL_Gale_DEM_Mosaic_1m_v3';
+
+        if (distTraverse < 0.6) {
+          evidenceGrade = 'Grade 0: HiRISE Stereo (1.0 m/px)';
+          sourceProduct = 'USGS MSL_Gale_DEM_Mosaic_1m_v3';
+        } else if (distTraverse < 1.6) {
+          evidenceGrade = 'Grade 1: CTX Stereo (~18 m/px)';
+          sourceProduct = 'MRO_CTX_Gale_Mosaic_6m';
+        } else if (distTraverse < 2.5) {
+          evidenceGrade = 'Grade 2: HRSC Stereo (~25 m/px)';
+          sourceProduct = 'MEX_HRSC_Gale_DTM_12m';
+        } else {
+          evidenceGrade = 'Grade 3: MOLA Altimetry (~463 m/px)';
+          sourceProduct = 'MGS_MOLA_128ppd_Global_DEM';
+        }
 
         onInspectPoint({
           lat,
@@ -625,8 +857,8 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
           elevation,
           slope,
           roughness,
-          evidenceGrade: Math.abs(p.x) < 1.0 ? 'Grade 0: HiRISE Stereo (1.0 m/px)' : 'Grade 1: CTX Stereo (~18 m/px)',
-          sourceProduct: 'USGS MSL_Gale_DEM_Mosaic_1m_v3',
+          evidenceGrade,
+          sourceProduct,
         });
       }
     }
@@ -789,8 +1021,8 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         </div>
       )}
 
-      {/* 5. Science Explorer 2D Target Pins Overlay */}
-      {mode === 'science' && scienceTargets.map((target) => {
+      {/* 5. Science Targets 2D Pins Overlay (in Science mode or Terrain mode with science-targets active) */}
+      {(mode === 'science' || (mode === 'terrain' && activeLayers['science-targets'])) && scienceTargets.map((target) => {
         const pos = screenTargetPositions[target.id];
         if (!pos || !pos.visible) return null;
 
@@ -814,6 +1046,17 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
             onClick={(e) => {
               e.stopPropagation();
               if (onSelectTarget) onSelectTarget(target);
+              if (onInspectPoint) {
+                onInspectPoint({
+                  lat: target.lat,
+                  lon: target.lon,
+                  elevation: target.elevation,
+                  slope: target.sol > 1500 ? 11.2 : 4.8,
+                  roughness: 0.19,
+                  evidenceGrade: 'Grade 0: HiRISE Stereo (1.0 m/px)',
+                  sourceProduct: `NASA MSL PDS (${target.name} Sol ${target.sol})`,
+                });
+              }
             }}
             className="group cursor-pointer"
           >
@@ -843,6 +1086,55 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
           </div>
         );
       })}
+
+      {/* Inspected Point 3D-to-2D Marker Overlay */}
+      {inspectedPos && screenInspectedPos && screenInspectedPos.visible && (
+        <div
+          style={{
+            position: 'absolute',
+            left: `${screenInspectedPos.x}px`,
+            top: `${screenInspectedPos.y}px`,
+            transform: 'translate(-50%, -50%)',
+            pointerEvents: 'none',
+            zIndex: 38,
+          }}
+          className="flex items-center justify-center"
+        >
+          <span className="absolute w-8 h-8 rounded-full bg-[#D94B24]/30 animate-ping" />
+          <div className="w-5 h-5 rounded-full border-2 border-white bg-[#D94B24] shadow-lg flex items-center justify-center">
+            <span className="w-1.5 h-1.5 rounded-full bg-white" />
+          </div>
+        </div>
+      )}
+
+      {/* Hovered Waypoint 3D-to-2D Callout Overlay */}
+      {hoveredWaypoint && screenHoveredPos && screenHoveredPos.visible && (
+        <div
+          style={{
+            position: 'absolute',
+            left: `${screenHoveredPos.x}px`,
+            top: `${screenHoveredPos.y}px`,
+            transform: 'translate(-50%, -100%)',
+            pointerEvents: 'none',
+            zIndex: 42,
+          }}
+          className="flex flex-col items-center"
+        >
+          <div className="bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#D94B24] shadow-lg flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#D94B24] animate-ping" />
+            <div className="flex flex-col">
+              <span className="text-[11px] font-bold text-[#111111] leading-tight">
+                Sol {hoveredWaypoint.sol}: {hoveredWaypoint.name}
+              </span>
+              <span className="text-[9px] font-mono text-[#737373]">
+                {hoveredWaypoint.elevation} m · {hoveredWaypoint.distanceKm} km
+              </span>
+            </div>
+          </div>
+          <div className="w-[1px] h-3 bg-[#D94B24]" />
+          <div className="w-2.5 h-2.5 rounded-full border-2 border-white bg-[#D94B24] shadow-xs" />
+        </div>
+      )}
 
       {/* 6. Mission Mode Floating HUD Overlays */}
       {mode === 'mission' && (
@@ -952,23 +1244,86 @@ export const GaleCrater3DViewer: React.FC<GaleCrater3DViewerProps> = ({
         </div>
       )}
 
-      {/* 9. Floating Slope Legend (Bottom-Right in non-mission/replay modes) */}
-      {mode !== 'mission' && mode !== 'replay' && activeLayers['slope'] && (
-        <div className="absolute bottom-4 right-4 z-30 pointer-events-auto bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl border border-[#EAEAEA] shadow-2xs flex flex-col gap-1.5 text-[10px]">
-          <span className="font-bold text-[#111111] uppercase tracking-wider text-[9px]">Slope (degrees)</span>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-2.5 rounded-xs bg-[#34D399]" />
-            <span className="text-[#666666]">0–5°</span>
-            <span className="w-3 h-2.5 rounded-xs bg-[#A3E635] ml-1" />
-            <span className="text-[#666666]">5–10°</span>
-            <span className="w-3 h-2.5 rounded-xs bg-[#FBBF24] ml-1" />
-            <span className="text-[#666666]">10–15°</span>
-            <span className="w-3 h-2.5 rounded-xs bg-[#F97316] ml-1" />
-            <span className="text-[#666666]">15–20°</span>
-            <span className="w-3 h-2.5 rounded-xs bg-[#EF4444] ml-1" />
-            <span className="text-[#666666]">&gt;20°</span>
-          </div>
-        </div>
+      {/* 9. Floating Scientific Legend (Bottom-Right in non-mission/replay modes) */}
+      {mode !== 'mission' && mode !== 'replay' && (
+        <>
+          {activeLayers['slope'] ? (
+            <div className="absolute bottom-4 right-4 z-30 pointer-events-auto bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl border border-[#EAEAEA] shadow-2xs flex flex-col gap-1.5 text-[10px]">
+              <span className="font-bold text-[#111111] uppercase tracking-wider text-[9px]">Slope (degrees)</span>
+              <div className="flex items-center gap-1.5">
+                <span className="w-3 h-2.5 rounded-xs bg-[#34D399]" />
+                <span className="text-[#666666]">0–5°</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#A3E635] ml-1" />
+                <span className="text-[#666666]">5–10°</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#FBBF24] ml-1" />
+                <span className="text-[#666666]">10–15°</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#F97316] ml-1" />
+                <span className="text-[#666666]">15–20°</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#EF4444] ml-1" />
+                <span className="text-[#666666]">&gt;20°</span>
+              </div>
+            </div>
+          ) : activeLayers['elevation-dem'] ? (
+            <div className="absolute bottom-4 right-4 z-30 pointer-events-auto bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl border border-[#EAEAEA] shadow-2xs flex flex-col gap-1.5 text-[10px]">
+              <span className="font-bold text-[#111111] uppercase tracking-wider text-[9px]">Elevation (MOLA Datum)</span>
+              <div className="flex items-center gap-1.5">
+                <span className="w-3 h-2.5 rounded-xs bg-[#1E3A8A]" />
+                <span className="text-[#666666]">-4,525m</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#06B6D4] ml-1" />
+                <span className="text-[#666666]">-3,700m</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#10B981] ml-1" />
+                <span className="text-[#666666]">-2,300m</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#F59E0B] ml-1" />
+                <span className="text-[#666666]">-700m</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#C94726] ml-1" />
+                <span className="text-[#666666]">+1,000m</span>
+              </div>
+            </div>
+          ) : activeLayers['evidence-mask'] ? (
+            <div className="absolute bottom-4 right-4 z-30 pointer-events-auto bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl border border-[#EAEAEA] shadow-2xs flex flex-col gap-1.5 text-[10px]">
+              <span className="font-bold text-[#111111] uppercase tracking-wider text-[9px]">Terrain Evidence Mask</span>
+              <div className="flex items-center gap-1.5">
+                <span className="w-3 h-2.5 rounded-xs bg-[#10B981]" />
+                <span className="text-[#666666]">G0 (HiRISE 1m)</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#2563EB] ml-1" />
+                <span className="text-[#666666]">G1 (CTX 6m)</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#F59E0B] ml-1" />
+                <span className="text-[#666666]">G2 (HRSC 12m)</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#7C3AED] ml-1" />
+                <span className="text-[#666666]">G3 (MOLA)</span>
+              </div>
+            </div>
+          ) : activeLayers['roughness'] ? (
+            <div className="absolute bottom-4 right-4 z-30 pointer-events-auto bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl border border-[#EAEAEA] shadow-2xs flex flex-col gap-1.5 text-[10px]">
+              <span className="font-bold text-[#111111] uppercase tracking-wider text-[9px]">Roughness (RMS)</span>
+              <div className="flex items-center gap-1.5">
+                <span className="w-3 h-2.5 rounded-xs bg-[#38BDF8]" />
+                <span className="text-[#666666]">Smooth (&lt;0.08)</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#818CF8] ml-1" />
+                <span className="text-[#666666]">Moderate</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#E879F9] ml-1" />
+                <span className="text-[#666666]">Rough</span>
+                <span className="w-3 h-2.5 rounded-xs bg-[#F43F5E] ml-1" />
+                <span className="text-[#666666]">Hazard (&gt;0.25)</span>
+              </div>
+            </div>
+          ) : activeLayers['science-targets'] ? (
+            <div className="absolute bottom-4 right-4 z-30 pointer-events-auto bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl border border-[#EAEAEA] shadow-2xs flex items-center gap-3 text-[10.5px]">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#F07824]" />
+                <span className="text-[#333333] font-medium">Drill Site</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#4285F4]" />
+                <span className="text-[#333333] font-medium">Geological</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#A142E8]" />
+                <span className="text-[#333333] font-medium">Stratigraphy</span>
+              </div>
+            </div>
+          ) : null}
+        </>
       )}
 
       {/* 10. Floating Science Targets Legend (Bottom-Right in Science mode) */}

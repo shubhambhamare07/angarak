@@ -17,7 +17,9 @@ import {
   TrendingUp,
   Mountain,
   Eye,
-  Crosshair
+  Crosshair,
+  Copy,
+  Check
 } from 'lucide-react';
 
 interface LayerConfig {
@@ -97,7 +99,7 @@ const TERRAIN_LAYERS: LayerConfig[] = [
     classification: 'DERIVED',
     description: 'Spatial confidence mask categorizing Gale Crater terrain into four epistemic resolution tiers: Grade 0 (HiRISE 1m), Grade 1 (CTX 6m), Grade 2 (HRSC 12.5m), Grade 3 (MOLA 128px/deg).',
     pdsUrl: 'https://pds-geosciences.wustl.edu/',
-    defaultActive: true,
+    defaultActive: false,
   },
   {
     id: 'curiosity-traverse',
@@ -163,6 +165,17 @@ export const TerrainPage: React.FC = () => {
   // Hovered position along elevation profile
   const [hoveredProfileIndex, setHoveredProfileIndex] = useState<number | null>(null);
 
+  // Copied coordinates indicator state
+  const [copiedCoords, setCopiedCoords] = useState(false);
+
+  const handleCopyCoords = () => {
+    if (!inspectedPoint) return;
+    const text = `Lat ${inspectedPoint.lat}° N, Lon ${inspectedPoint.lon}° E (Elevation: ${inspectedPoint.elevation} m)`;
+    navigator.clipboard.writeText(text);
+    setCopiedCoords(true);
+    setTimeout(() => setCopiedCoords(false), 2000);
+  };
+
   const toggleLayer = (id: string) => {
     setActiveLayers((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -183,9 +196,23 @@ export const TerrainPage: React.FC = () => {
             <span className="text-[10px] font-mono uppercase tracking-widest text-[#D94B24] font-bold">
               TERRAIN INTELLIGENCE
             </span>
-            <span className="text-[10px] bg-[#FFF0E9] text-[#D94B24] px-1.5 py-0.5 rounded font-mono font-medium">
-              EVIDENCE MASK ACTIVE
-            </span>
+            {activeLayers['evidence-mask'] ? (
+              <span className="text-[10px] bg-[#FFF0E9] text-[#D94B24] px-1.5 py-0.5 rounded font-mono font-medium">
+                EVIDENCE MASK ACTIVE
+              </span>
+            ) : activeLayers['slope'] ? (
+              <span className="text-[10px] bg-[#ECFDF5] text-[#059669] px-1.5 py-0.5 rounded font-mono font-medium">
+                SLOPE ANALYSIS ACTIVE
+              </span>
+            ) : activeLayers['elevation-dem'] ? (
+              <span className="text-[10px] bg-[#EFF6FF] text-[#2563EB] px-1.5 py-0.5 rounded font-mono font-medium">
+                DEM HYPSOMETRIC ACTIVE
+              </span>
+            ) : (
+              <span className="text-[10px] bg-[#F4F4F5] text-[#52525B] px-1.5 py-0.5 rounded font-mono font-medium">
+                SURFACE ORTHOMOSAIC
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-3">
             <h1 className="text-[17px] font-display font-bold text-[#171717] leading-tight">
@@ -378,6 +405,7 @@ export const TerrainPage: React.FC = () => {
               activeLayers={activeLayers}
               layerOpacity={layerOpacity}
               scienceTargets={activeLayers['science-targets'] ? SCIENCE_TARGETS : []}
+              hoveredWaypoint={hoveredProfileIndex !== null ? CURIOSITY_TRAVERSE[hoveredProfileIndex] : null}
               onInspectPoint={(pt) => setInspectedPoint(pt)}
               className="w-full h-full"
             />
@@ -453,7 +481,22 @@ export const TerrainPage: React.FC = () => {
                     const isHovered = hoveredProfileIndex === idx;
 
                     return (
-                      <g key={w.sol} onMouseEnter={() => setHoveredProfileIndex(idx)} onMouseLeave={() => setHoveredProfileIndex(null)}>
+                      <g 
+                        key={w.sol} 
+                        onMouseEnter={() => setHoveredProfileIndex(idx)} 
+                        onMouseLeave={() => setHoveredProfileIndex(null)}
+                        onClick={() => {
+                          setInspectedPoint({
+                            lat: w.lat,
+                            lon: w.lon,
+                            elevation: w.elevation,
+                            slope: w.slopeDeg,
+                            roughness: Number((0.10 + (w.slopeDeg / 30) * 0.25).toFixed(2)),
+                            evidenceGrade: 'Grade 0: HiRISE Stereo (1.0 m/px)',
+                            sourceProduct: `NASA MSL PDS (${w.name} Sol ${w.sol})`,
+                          });
+                        }}
+                      >
                         <circle
                           cx={x}
                           cy={y}
@@ -540,7 +583,26 @@ export const TerrainPage: React.FC = () => {
               <div className="space-y-2 text-xs">
                 {/* Coordinates */}
                 <div className="p-2 rounded bg-[#FAFAFA] border border-[#EAEAEA]">
-                  <div className="text-[10px] text-[#888888] font-mono">MARTIAN COORDINATES (AREOCENTRIC)</div>
+                  <div className="text-[10px] text-[#888888] font-mono flex items-center justify-between">
+                    <span>MARTIAN COORDINATES (AREOCENTRIC)</span>
+                    <button
+                      onClick={handleCopyCoords}
+                      className="text-[#D94B24] hover:text-[#B83E1E] flex items-center gap-1 text-[9px] font-mono cursor-pointer transition-colors"
+                      title="Copy coordinates to clipboard"
+                    >
+                      {copiedCoords ? (
+                        <>
+                          <Check className="w-2.5 h-2.5 text-[#25865A]" />
+                          <span className="text-[#25865A] font-bold">COPIED</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-2.5 h-2.5" />
+                          <span>COPY</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                   <div className="font-mono text-[#171717] text-xs font-semibold mt-0.5">
                     Lat {inspectedPoint.lat}° N · Lon {inspectedPoint.lon}° E
                   </div>

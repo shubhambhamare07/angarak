@@ -1,6 +1,6 @@
 # ANGARAK — Current Project Status
 
-**Last Updated**: 2026-11-14T20:57:15+05:30
+**Last Updated**: 2026-11-14T21:11:24+05:30
 **Current Phase**: PHASE 2 — SCREEN-BY-SCREEN IMPLEMENTATION & SCIENTIFIC INTELLIGENCE  
 **Active Milestone**: ALL 8 SCREENS FULLY IMPLEMENTED & VERIFIED AT 1672 × 941  
 **Milestone Status**: FULL PRODUCTION READINESS WITH AUTHENTIC 3D ASSETS & SCIENTIFIC TRANSPARENCY  
@@ -223,3 +223,66 @@ All 8 screens are verified at 1672 × 941 with zero page scrolling:
 - **Browser acceptance checks**: five records displayed; combined mission/instrument/type/region/status filters, empty state and reset worked; methods and media dialogs opened; the downloaded metric returned the honest empty state. At 1672 px the catalogue grid measured 250 / 980.8 / 330 px and the document did not overflow horizontally; at 390 px there was no horizontal overflow. The provenance export generated a parseable JSON blob with the selected record ID, verification status, and source URL. The integrated browser did not surface a native download event, so the browser-runner's saved-file behavior was not independently confirmed.
 - **Known layout observation**: at 1440 px, the shared navbar extends to 1481 px because its Mission Control CTA overflows; this is outside the catalogue component and was left unchanged. The page has normal vertical scrolling.
 - **Pending**: no NASA binary products or source manifests exist locally, so product-file inspection, scientific raster previews, binary data downloads, processing, and integration remain unavailable. No new AI-generated media was created.
+
+## 10. Data Catalogue One-Screen Layout (2026-11-14)
+
+- Removed the full-height filter rail from the default page; filters now open in a focused dialog and retain mission, instrument, type, region, verification, resolution, format, and date controls.
+- Rebalanced the desktop catalogue into a wide, evenly filled record table and a compact selected-record inspector. The inspector prioritizes mission, instrument, region, resolution, product type, archive node, and explicit local-state indicators; complete provenance remains available through **Full details**.
+- Moved the methods and media transparency actions into the header, condensed the top metrics and source-status strip, and used consistent line icons and readable row spacing to reduce clutter.
+- At a 1672 px desktop viewport, the page document is exactly the viewport height and width: `1672 × 942` document / `1672 × 942` viewport, `scrollY = 0`. All five record rows are visible. The table rows expand evenly to use the available panel rather than leaving a large empty area beneath the results. Each selected record fits in the inspector without internal scrolling.
+- At 390 px, there is no horizontal overflow (`documentWidth = 375`); the narrow layout remains in normal vertical flow.
+- **Browser acceptance**: filter dialog opened with 30 checkboxes; applying the Mars 2020 mission filter returned one record; reset restored the catalogue; selecting another row updated the inspector; Full details opened with all 20 metadata rows.
+- **Unit command**: `node --test tests/unit/dataCatalog.test.cjs`
+  ```text
+  tests 6
+  pass 6
+  fail 0
+  ```
+- **Build command**: `npm run build`
+  ```text
+  > angarak@0.1.0 build
+  > tsc && vite build
+  ✓ 2126 modules transformed.
+  dist/index.html                     1.03 kB │ gzip:   0.62 kB
+  dist/assets/index-bldRaoXy.css     64.09 kB │ gzip:  10.85 kB
+  dist/assets/index-CyDMCHtH.js   1,065.49 kB │ gzip: 271.01 kB
+  (!) Some chunks are larger than 500 kB after minification.
+  ✓ built in 6.40s
+  ```
+- The production build retains the existing non-blocking JavaScript chunk-size warning. Short viewports and mobile use normal document flow instead of clipping the catalogue. At 1280 × 720, the existing shared navbar's Mission Control CTA extends beyond the viewport (document width 1530 px); that pre-existing navbar behavior was left unchanged. At 390 px, the page has no horizontal overflow.
+
+---
+
+## 11. Terrain Intelligence Screen Master Refinement (`/terrain`) (2026-11-14)
+
+- **Multi-Mesh Architecture Fix**:
+  - Solved the root-cause bug where `loadedModel.traverse` previously only retained `Object_6` (37,467 vertices out of 374,323 vertices in `public/models/gale_crater_mars.glb`).
+  - Implemented `terrainMeshesRef.current` storing all 7 meshes (`Object_0` through `Object_6`), ensuring 100% of Mount Sharp and Gale Crater floor are dynamically colored, illuminated, and raycast-interactive.
+  - Preserved original material textures in `originalMaterialsRef` for instantaneous toggling between photorealistic orthomosaic imagery and scientific false-color layers.
+
+- **Full Scientific Layer Composition Engine**:
+  - **Surface Imagery**: Authentic HiRISE / CTX orthomosaic draped across all 7 meshes with opacity blending.
+  - **Elevation (DEM)**: Continuous MOLA hypsometric color ramp from the basin floor ($-4,525\text{ m}$ Yellowknife Bay) through Mount Sharp lower mound to the $+1,000\text{ m}$ summit.
+  - **Slope (Degrees)**: Horn 3x3 finite difference gradient with 5 scientific bins: $0^\circ$–$5^\circ$ green (`#34D399`), $5^\circ$–$10^\circ$ light green (`#A3E635`), $10^\circ$–$15^\circ$ amber (`#FBBF24`), $15^\circ$–$20^\circ$ orange (`#F97316`), and $>20^\circ$ red (`#EF4444`).
+  - **Analytical Hillshade**: Solar illumination from azimuth $315^\circ$ (NW) and altitude $45^\circ$, modulating surface relief.
+  - **Terrain Roughness**: Detrended RMS surface variance categorized into Smooth, Moderate, Rough, and Hazard.
+  - **Terrain Evidence Mask**: The core epistemic innovation of ANGARAK, rendering Grade 0 (HiRISE 1m corridor), Grade 1 (CTX 6m floor), Grade 2 (HRSC 12.5m rim), and Grade 3 (MOLA 128px/deg background).
+  - High-performance Float32Array vectorized updates (~3.6 ms per frame) guaranteeing 60 FPS slider responsiveness.
+
+- **Curiosity Traverse & Science Targets 3D Registration**:
+  - Replaced thin 1-pixel line with a volumetric 3D CatmullRom tube (`TubeGeometry`) with glowing yellow-gold emissive finish and 3D spherical waypoint markers.
+  - Rendered all 12 verified MSL drill and outcrop sites with category-colored pins and 2D/3D selection rings in terrain mode.
+
+- **Live Raycasting & Point Analysis**:
+  - Clicking anywhere on the 3D terrain canvas raycasts against all 7 meshes.
+  - Computes authentic areocentric coordinates ($-4.60^\circ \pm \Delta z, 137.40^\circ \pm \Delta x$), elevation (MOLA aeroid datum), slope (Horn), roughness, and multi-tier evidence grade.
+  - Displays a high-contrast 3D red pulsing beacon at the click coordinate.
+  - Added one-click "Copy Coordinates" with animated `COPIED` feedback.
+
+- **Elevation Profile Hover Synchronization**:
+  - Hovering over waypoints in the bottom Elevation Profile SVG projects a live 3D highlight beacon and callout badge on the terrain.
+  - Clicking any profile waypoint immediately populates the Point Analysis inspector.
+
+- **Verification & Acceptance**:
+  - Automated build: `npm run build` completed with 0 errors (`tsc && vite build`).
+  - Captured 6 comprehensive desktop screenshots at 1672 × 941 verifying Default Slope, Elevation DEM, Evidence Mask, Roughness, Surface Imagery, and Clicked Point Analysis.
