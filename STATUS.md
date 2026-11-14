@@ -1,6 +1,6 @@
 # ANGARAK — Current Project Status
 
-**Last Updated**: 2026-11-14T19:30:00+05:30  
+**Last Updated**: 2026-11-14T20:57:15+05:30
 **Current Phase**: PHASE 2 — SCREEN-BY-SCREEN IMPLEMENTATION & SCIENTIFIC INTELLIGENCE  
 **Active Milestone**: ALL 8 SCREENS FULLY IMPLEMENTED & VERIFIED AT 1672 × 941  
 **Milestone Status**: FULL PRODUCTION READINESS WITH AUTHENTIC 3D ASSETS & SCIENTIFIC TRANSPARENCY  
@@ -127,3 +127,99 @@ All 8 screens are verified at 1672 × 941 with zero page scrolling:
 - **TypeScript Compilation**: `npx tsc --noEmit` exited with code 0 (zero errors).
 - **Vite Production Build**: `npm run build` completed in 6.17s producing optimized distribution assets.
 - **Dev Server**: Running continuously on background task `task-894` at `http://localhost:3000/`.
+
+## 8. Homepage Card Refinement (2026-11-14)
+
+- Refined the Mars Planetary Profile card with a white surface, compact metric rows, consistent right-aligned values, and subtle dividers.
+- Reused the existing Featured Gale card on the homepage with a larger thumbnail, clearer text hierarchy, visible two-line description, and a refined arrow control.
+- Refined the three existing feature highlights with consistent line icons, spacing, and compact white surfaces. The navbar, headline, paragraph, CTA buttons, hero artwork, and Mars globe were not changed.
+- **Visual verification**: Inspected `/` at 1672 × 941 in the browser; card text and controls remained visible.
+- **Build command**: `npm run build`
+  ```text
+  > angarak@0.1.0 build
+  > tsc && vite build
+  ✓ 2126 modules transformed.
+  dist/index.html                     1.03 kB │ gzip:   0.62 kB
+  dist/assets/index-sjeh3Yn-.css     58.41 kB │ gzip:   9.87 kB
+  dist/assets/index-Ioq-E4Mz.js   1,052.80 kB │ gzip: 265.87 kB
+  (!) Some chunks are larger than 500 kB after minification.
+  ✓ built in 8.92s
+  ```
+
+### Homepage Feature Highlight Layout Follow-up (2026-11-14)
+
+- Stacked the three feature highlights vertically and increased each to a full 490 px column width with 40 px icon badges and larger, more readable labels.
+- **Visual verification**: Browser at 1672 × 942 measured each highlight at 490 × 65.6 px. The last highlight ends at y=669 and the Featured Destination begins at y=788; no overlap.
+- **Build command**: `npm run build`
+  ```text
+  > angarak@0.1.0 build
+  > tsc && vite build
+  ✓ 2126 modules transformed.
+  dist/index.html                     1.03 kB │ gzip:   0.62 kB
+  dist/assets/index-DVjKOLWc.css     58.47 kB │ gzip:   9.88 kB
+  dist/assets/index-GG7mn9wM.js   1,052.78 kB │ gzip: 265.88 kB
+  (!) Some chunks are larger than 500 kB after minification.
+  ✓ built in 7.60s
+  ```
+
+## 9. Data & Sources Catalogue Refinement (2026-11-14)
+
+- Replaced the hardcoded 12-product catalogue and unsupported “NASA verified” / size / resolution claims with five official source-backed records: the USGS Gale DEM product catalog, the PDS MOLA bundle, and the MRO HiRISE, MSL imaging, and Mars 2020 imaging archive listings.
+- **Source check command**:
+  ```powershell
+  $urls = @('https://astrogeology.usgs.gov/search/map/mars_msl_gale_merged_dem_1m','https://pds-geosciences.wustl.edu/mgs/urn-nasa-pds-mgs_mola_topography_derived/','https://pds-geosciences.wustl.edu/missions/mgs/megdr.html','https://hirise-pds.lpl.arizona.edu/PDS/','https://pds-imaging.jpl.nasa.gov/data/msl/','https://pds-imaging.jpl.nasa.gov/data/mars2020/')
+  foreach ($url in $urls) { & curl.exe -L -sS -I -o NUL -w "%{http_code} %{url_effective}`n" --max-time 30 $url; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+  Write-Output "CHECKED_AT=$(Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK')"
+  ```
+  ```text
+  200 https://astrogeology.usgs.gov/search/map/mars_msl_gale_merged_dem_1m
+  200 https://pds-geosciences.wustl.edu/mgs/urn-nasa-pds-mgs_mola_topography_derived/
+  200 https://pds-geosciences.wustl.edu/missions/mgs/megdr.html
+  200 https://hirise-pds.lpl.arizona.edu/PDS/
+  200 https://planetarydata.jpl.nasa.gov/img/data/msl/
+  200 https://planetarydata.jpl.nasa.gov/img/data/mars2020/
+  Checked at 2026-11-14T20:57:15+05:30
+  ```
+  These checks establish reachable pages/directories only, not verified product files.
+- Workspace inventory found no science products or provenance manifests under `data/raw/`, `data/interim/`, `data/processed/`, or `data/manifests/`; no product is recorded as downloaded, processed, or integrated. The screen offers no fabricated raster previews or binary download links.
+- Added source-derived catalogue metrics, responsive search and combined filters, result counts, reset/empty states, record selection and provenance inspection, official source links, copyable collection identifiers, provenance JSON export, methodology disclosure, and media transparency inventory.
+- Corrected the stale verification statuses in [DATA_SOURCES.md](./docs/04_DATA/DATA_SOURCES.md); legacy candidate metadata is marked unverified unless supported by the current audit.
+- **Unit command**: `node --test tests/unit/dataCatalog.test.cjs`
+  ```text
+  ✔ catalog metrics are calculated from records and do not invent local products
+  ✔ search matches product names, archive nodes and collection identifiers
+  ✔ mission, instrument, region, type and status filters combine
+  ✔ resolution, format and acquisition date filters use only available metadata
+  ✔ processing status facets expose zero-count states without fabricating records
+  ✔ empty filter state returns the full source-backed catalogue
+  tests 6
+  pass 6
+  fail 0
+  ```
+- **Environment tests**: Installed existing declared dependencies with `python -m pip install -r requirements-foundation.txt`, then ran `python -m pytest tests/unit/test_environment.py`.
+  ```text
+  4 passed, 1 warning in 0.62s
+  ```
+  The warning is an existing `jsonschema.__version__` deprecation in `tests/unit/test_environment.py`; no test failed.
+- **Documentation validation**: `python -m scripts.validation.validate_docs`
+  ```text
+  Total Required Files: 67
+  Passed & Substantial: 67
+  Missing Files:        0
+  Trivial Files:        0
+  ALL MANDATORY DOCUMENTATION VERIFIED SUCCESSFULLY (100% PASS).
+  ```
+- **Build command**: `npm run build`
+  ```text
+  > angarak@0.1.0 build
+  > tsc && vite build
+  ✓ 2126 modules transformed.
+  dist/index.html                     1.03 kB │ gzip:   0.62 kB
+  dist/assets/index-CUNBTHQO.css     62.87 kB │ gzip:  10.53 kB
+  dist/assets/index-_6wFN9x4.js   1,060.71 kB │ gzip: 270.43 kB
+  (!) Some chunks are larger than 500 kB after minification.
+  ✓ built in 16.11s
+  ```
+- **Browser acceptance checks**: five records displayed; combined mission/instrument/type/region/status filters, empty state and reset worked; methods and media dialogs opened; the downloaded metric returned the honest empty state. At 1672 px the catalogue grid measured 250 / 980.8 / 330 px and the document did not overflow horizontally; at 390 px there was no horizontal overflow. The provenance export generated a parseable JSON blob with the selected record ID, verification status, and source URL. The integrated browser did not surface a native download event, so the browser-runner's saved-file behavior was not independently confirmed.
+- **Known layout observation**: at 1440 px, the shared navbar extends to 1481 px because its Mission Control CTA overflows; this is outside the catalogue component and was left unchanged. The page has normal vertical scrolling.
+- **Pending**: no NASA binary products or source manifests exist locally, so product-file inspection, scientific raster previews, binary data downloads, processing, and integration remain unavailable. No new AI-generated media was created.
