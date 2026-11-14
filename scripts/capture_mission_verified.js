@@ -87,3 +87,4 @@ capture().catch((err) => {
   console.error('Error capturing Mission Mode:', err);
   process.exit(1);
 });
+

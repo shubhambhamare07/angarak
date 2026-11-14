@@ -95,3 +95,4 @@ capture().catch((err) => {
   console.error('Error capturing Rover Replay:', err);
   process.exit(1);
 });
+
